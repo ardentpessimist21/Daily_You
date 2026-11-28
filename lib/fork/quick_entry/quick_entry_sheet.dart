@@ -127,13 +127,11 @@ class _QuickEntryPageState extends State<QuickEntryPage> {
     if (launch is! Map) return;
     final locked = launch['locked'] == true;
     final text = (launch['text'] as String?)?.trim() ?? '';
-    final capture = QuickCaptureRequest.parse(launch['capture'] as String?);
+    final capture = QuickCapture.fromKey(launch['capture'] as String?);
     if (capture != null) {
       // From the floating button's pie: take it straight away
-      WidgetsBinding.instance.addPostFrameCallback((_) => unawaited(_capture(
-          capture.kind,
-          front: capture.front,
-          autoStart: capture.autoStart)));
+      WidgetsBinding.instance
+          .addPostFrameCallback((_) => unawaited(_capture(capture)));
     }
     setState(() {
       _locked = locked;
@@ -228,19 +226,12 @@ class _QuickEntryPageState extends State<QuickEntryPage> {
 
   // Attachments (Update 68)
 
-  /// [front] picks the lens for photo and video; [autoStart] starts the
-  /// audio recorder straight away (the pie's second ring, 3.7.0.68).
-  Future<void> _capture(QuickCapture kind,
-      {bool? front, bool autoStart = false}) async {
+  Future<void> _capture(QuickCapture kind) async {
     if (_capturing || !await _unlock() || !mounted) return;
     setState(() => _capturing = true);
     try {
       List<NewAttachment> added;
       switch (kind) {
-        case QuickCapture.photo when front != null:
-          added = await _captureWithLens(AttachmentType.image, front);
-        case QuickCapture.video when front != null:
-          added = await _captureWithLens(AttachmentType.video, front);
         case QuickCapture.photo:
           added = await EntryAttachmentActions.storeAll(
               await EntryAttachmentActions.takePhoto());
@@ -252,7 +243,7 @@ class _QuickEntryPageState extends State<QuickEntryPage> {
             MaterialPageRoute(
               allowSnapshotting: false,
               fullscreenDialog: true,
-              builder: (context) => AudioRecorderPage(autoStart: autoStart),
+              builder: (context) => const AudioRecorderPage(),
             ),
           );
           added = recorded == null ? const [] : [recorded];
@@ -273,20 +264,6 @@ class _QuickEntryPageState extends State<QuickEntryPage> {
       if (mounted) setState(() => _capturing = false);
       _focus.requestFocus();
     }
-  }
-
-  /// Front / Back from the pie (3.7.0.69): Android opens the camera itself
-  /// with every known "start on this lens" request.
-  Future<List<NewAttachment>> _captureWithLens(
-      AttachmentType type, bool front) async {
-    final path = await QuickEntryPage.channel.invokeMethod<String>(
-        'captureWithLens', {
-      'kind': type == AttachmentType.video ? 'video' : 'photo',
-      'front': front
-    });
-    if (path == null) return const [];
-    return EntryAttachmentActions.storeAll(
-        await EntryAttachmentActions.fromCapturedFile(path, type));
   }
 
   /// Asks before removing [gone] (3.7.0.69): one tile's ✕, or the chip's ✕
@@ -352,6 +329,9 @@ class _QuickEntryPageState extends State<QuickEntryPage> {
     ].join(' · ');
   }
 
+  /// Whether the keyboard was up when the 📎 menu opened, while it's open.
+  bool? _menuKeyboardUp;
+
   Future<void> _openAttachMenu(BuildContext buttonContext) async {
     final box = buttonContext.findRenderObject() as RenderBox?;
     final overlay =
@@ -364,6 +344,7 @@ class _QuickEntryPageState extends State<QuickEntryPage> {
     final menuHeight = QuickCapture.values.length * itemHeight + 16;
     final top = (topLeft.dy - menuHeight - 6)
         .clamp(MediaQuery.paddingOf(context).top + 8, double.infinity);
+    _menuKeyboardUp = MediaQuery.viewInsetsOf(context).bottom > 0;
     final picked = await showMenu<QuickCapture>(
       context: buttonContext,
       // Leave the text box focused: taking focus closed the keyboard and
@@ -385,6 +366,7 @@ class _QuickEntryPageState extends State<QuickEntryPage> {
           ),
       ],
     );
+    _menuKeyboardUp = null;
     if (picked != null) await _capture(picked);
   }
 
@@ -713,6 +695,14 @@ class _QuickEntryPageState extends State<QuickEntryPage> {
   @override
   Widget build(BuildContext context) {
     final keyboardUp = MediaQuery.viewInsetsOf(context).bottom > 0;
+    // The sheet changes layout when the keyboard comes or goes, and the 📎
+    // menu would be left floating where 📎 used to be: close it (3.7.0.70)
+    if (_menuKeyboardUp != null && _menuKeyboardUp != keyboardUp) {
+      _menuKeyboardUp = null;
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted) Navigator.of(context).popUntil((route) => route.isFirst);
+      });
+    }
     final topGap = MediaQuery.paddingOf(context).top + 72;
 
     return PopScope(
@@ -1223,31 +1213,4 @@ enum QuickCapture {
 
   static QuickCapture? fromKey(String? key) =>
       values.where((kind) => kind.key == key).firstOrNull;
-}
-
-/// What the floating button's pie asks for (3.7.0.68): "photo",
-/// "photo_front", "video_back", "audio_auto" and so on.
-class QuickCaptureRequest {
-  const QuickCaptureRequest(this.kind, {this.front, this.autoStart = false});
-
-  final QuickCapture kind;
-
-  /// The lens for photo and video, or null for the camera's own choice.
-  final bool? front;
-  final bool autoStart;
-
-  static QuickCaptureRequest? parse(String? key) {
-    if (key == null) return null;
-    final parts = key.split('_');
-    final kind = QuickCapture.fromKey(parts.first);
-    if (kind == null) return null;
-    final extra = parts.length > 1 ? parts[1] : null;
-    return QuickCaptureRequest(kind,
-        front: switch (extra) {
-          'front' => true,
-          'back' => false,
-          _ => null,
-        },
-        autoStart: extra == 'auto');
-  }
 }

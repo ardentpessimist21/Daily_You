@@ -56,16 +56,16 @@ final _dates = [
 void main() {
   group('Typed date format', () {
     test('reads the numbers in the locale order', () {
-      expect(JumpDateFormat('dd/MM/y').parse('14/05/2026'),
-          DateTime(2026, 5, 14));
+      expect(
+          JumpDateFormat('dd/MM/y').parse('14/05/2026'), DateTime(2026, 5, 14));
       expect(JumpDateFormat('M/d/y').parse('5/14/2026'), DateTime(2026, 5, 14));
       expect(
           JumpDateFormat('y-MM-dd').parse('2026-05-14'), DateTime(2026, 5, 14));
       // Any separator works
-      expect(JumpDateFormat('dd/MM/y').parse('14.5.2026'),
-          DateTime(2026, 5, 14));
-      expect(JumpDateFormat('dd/MM/y').parse('14 5 2026'),
-          DateTime(2026, 5, 14));
+      expect(
+          JumpDateFormat('dd/MM/y').parse('14.5.2026'), DateTime(2026, 5, 14));
+      expect(
+          JumpDateFormat('dd/MM/y').parse('14 5 2026'), DateTime(2026, 5, 14));
     });
 
     test('rejects dates that do not exist', () {
@@ -122,7 +122,8 @@ void main() {
       await tester.pumpAndSettle();
     }
 
-    Finder month(int year, int m) => find.byKey(ValueKey('jump-month-$year-$m'));
+    Finder month(int year, int m) =>
+        find.byKey(ValueKey('jump-month-$year-$m'));
     Finder year(int y) => find.byKey(ValueKey('jump-year-$y'));
 
     testWidgets('months show entry counts with the notes icon', (tester) async {
@@ -365,8 +366,7 @@ void main() {
       expect(find.text('Jump to log'), findsNothing);
       expect(
           find.descendant(
-              of: find
-                  .byKey(ValueKey('jump-month-${now.year}-${now.month}')),
+              of: find.byKey(ValueKey('jump-month-${now.year}-${now.month}')),
               matching: find.text('3')),
           findsOneWidget);
     });
@@ -423,8 +423,7 @@ Future<void> enterJumpDate(WidgetTester tester, String text) async {
   final numbers =
       RegExp(r'\d+').allMatches(text).map((m) => m.group(0)!).toList();
   for (var i = 0; i < box.order.length; i++) {
-    await tester.enterText(
-        find.byKey(ValueKey('jump-date-${box.order[i]}')),
+    await tester.enterText(find.byKey(ValueKey('jump-date-${box.order[i]}')),
         i < numbers.length ? numbers[i] : '');
   }
   await tester.pump();

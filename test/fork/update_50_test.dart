@@ -49,8 +49,8 @@ void main() {
       await pumpBox(tester);
       await tester.enterText(find.byKey(const ValueKey('jump-date-M')), '11');
       await tester.pump();
-      final day = tester.widget<TextField>(
-          find.byKey(const ValueKey('jump-date-d')));
+      final day =
+          tester.widget<TextField>(find.byKey(const ValueKey('jump-date-d')));
       expect(day.focusNode!.hasFocus, isTrue);
     });
 
@@ -67,8 +67,7 @@ void main() {
       await pumpBox(tester);
       await tester.enterText(find.byKey(const ValueKey('jump-date-M')), '11');
       await tester.enterText(find.byKey(const ValueKey('jump-date-d')), '3');
-      await tester.enterText(
-          find.byKey(const ValueKey('jump-date-y')), '2026');
+      await tester.enterText(find.byKey(const ValueKey('jump-date-y')), '2026');
       await tester.testTextInput.receiveAction(TextInputAction.done);
       await tester.pump();
       final format = JumpDateFormat('M/d/y');

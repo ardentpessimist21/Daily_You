@@ -43,14 +43,9 @@ class PendingAttachment {
 class EntryAttachmentActions {
   static final Logger _logger = Logger('EntryAttachmentActions');
 
-  static CameraDevice _lens(bool? front) =>
-      front == true ? CameraDevice.front : CameraDevice.rear;
-
-  /// [front] asks the camera to start on the selfie lens (true) or the
-  /// back one (false); the camera app may not listen (3.7.0.68).
-  static Future<List<PendingAttachment>> takePhoto({bool? front}) async {
-    final pickedFile = await ImagePicker().pickImage(
-        source: ImageSource.camera, preferredCameraDevice: _lens(front));
+  static Future<List<PendingAttachment>> takePhoto() async {
+    final pickedFile =
+        await ImagePicker().pickImage(source: ImageSource.camera);
     if (pickedFile == null) return const [];
     return _pendingFromPaths(
         [pickedFile.path], AttachmentType.image, _storeImagePath,
@@ -115,17 +110,9 @@ class EntryAttachmentActions {
       storeAll(await _pendingFromPaths(paths, type, store,
           keepNames: true, deleteAfterwards: false));
 
-  /// A photo or video the camera saved to [path] for the quick entry's
-  /// Front / Back (3.7.0.69); the file is a copy and goes once stored.
-  static Future<List<PendingAttachment>> fromCapturedFile(
-          String path, AttachmentType type) =>
-      _pendingFromPaths([path], type,
-          type == AttachmentType.video ? _storeVideo : _storeImagePath,
-          keepNames: false, deleteAfterwards: true);
-
-  static Future<List<PendingAttachment>> takeVideo({bool? front}) async {
-    final pickedFile = await ImagePicker().pickVideo(
-        source: ImageSource.camera, preferredCameraDevice: _lens(front));
+  static Future<List<PendingAttachment>> takeVideo() async {
+    final pickedFile =
+        await ImagePicker().pickVideo(source: ImageSource.camera);
     if (pickedFile == null) return const [];
     return _pendingFromPaths(
         [pickedFile.path], AttachmentType.video, _storeVideo,

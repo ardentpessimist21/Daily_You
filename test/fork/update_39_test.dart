@@ -84,7 +84,8 @@ void main() {
 
     test('is one line of at most 40 characters', () {
       expect(Place.clipDescription('  Night\nshift  '), 'Night shift');
-      final long = Place.clipDescription('A very long description indeed, far past the limit');
+      final long = Place.clipDescription(
+          'A very long description indeed, far past the limit');
       expect(long.length, lessThanOrEqualTo(Place.descriptionMaxLength));
       expect(
           Place.fromJson({'name': 'X', 'description': 'x' * 60})!

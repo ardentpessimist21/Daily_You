@@ -131,24 +131,6 @@ void main() {
     expect(QuickCapture.fromKey(null), isNull);
   });
 
-  // 3.7.0.68: the pie's second ring
-  test('the pie\'s keys carry the lens and auto record', () {
-    final front = QuickCaptureRequest.parse('photo_front')!;
-    expect(front.kind, QuickCapture.photo);
-    expect(front.front, isTrue);
-    final back = QuickCaptureRequest.parse('video_back')!;
-    expect(back.kind, QuickCapture.video);
-    expect(back.front, isFalse);
-    final auto = QuickCaptureRequest.parse('audio_auto')!;
-    expect(auto.kind, QuickCapture.audio);
-    expect(auto.autoStart, isTrue);
-    final plain = QuickCaptureRequest.parse('video')!;
-    expect(plain.front, isNull);
-    expect(plain.autoStart, isFalse);
-    expect(QuickCaptureRequest.parse('nope'), isNull);
-    expect(QuickCaptureRequest.parse(null), isNull);
-  });
-
   // 3.7.0.68: with the keyboard up, 📎 leaves the text box focused
   testWidgets('📎 keeps the keyboard up', (tester) async {
     SharedPreferences.setMockInitialValues({});
@@ -192,5 +174,13 @@ void main() {
     final last = tester.getRect(find.text('From gallery'));
     expect(last.bottom, lessThan(clip.top));
     expect(last.bottom, lessThan(2340 / 3 - 800 / 3));
+
+    // 3.7.0.70: the keyboard going down closes the menu, not the sheet
+    tester.view.resetViewInsets();
+    for (var i = 0; i < 15; i++) {
+      await tester.pump(const Duration(milliseconds: 100));
+    }
+    expect(find.text('Take photo'), findsNothing);
+    expect(find.byType(TextField), findsOneWidget);
   });
 }

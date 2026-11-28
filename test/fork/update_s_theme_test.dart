@@ -17,8 +17,8 @@ void main() {
     final provider = ThemeModeProvider()..themeMode = ThemeMode.light;
     await ConfigProvider.instance.set(Settings.followSystemColor, false);
 
-    await ConfigProvider.instance.restoreSettingsFromBackup(
-        {Settings.theme.key: 'system'});
+    await ConfigProvider.instance
+        .restoreSettingsFromBackup({Settings.theme.key: 'system'});
     provider.reloadFromConfig();
     expect(provider.themeMode, ThemeMode.system);
 

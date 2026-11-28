@@ -148,8 +148,10 @@ void main() {
 
       final (start, end) = MarkdownPreviewController.linesToRecheck(
           'aa bb\ncc dd\nee ff', controller.text);
-      final changed = controller.mergeSpellCheck(controller.text, start, end,
-          const [SuggestionSpan(TextRange(start: 0, end: 2), ['c'])]);
+      final changed =
+          controller.mergeSpellCheck(controller.text, start, end, const [
+        SuggestionSpan(TextRange(start: 0, end: 2), ['c'])
+      ]);
 
       expect(changed, isTrue);
       expect(controller.misspellings.map((s) => s.range), const [
@@ -295,13 +297,17 @@ void main() {
         'restyles once per key, and spell checks the changed line after a pause',
         (tester) async {
       final sent = <String>[];
-      tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(
-          SystemChannels.spellCheck, (call) async {
+      tester.binding.defaultBinaryMessenger
+          .setMockMethodCallHandler(SystemChannels.spellCheck, (call) async {
         final text = (call.arguments as List)[1] as String;
         sent.add(text);
         return [
           for (final m in RegExp('residents').allMatches(text))
-            {'startIndex': m.start, 'endIndex': m.end, 'suggestions': ['x']}
+            {
+              'startIndex': m.start,
+              'endIndex': m.end,
+              'suggestions': ['x']
+            }
         ];
       });
       addTearDown(() => tester.binding.defaultBinaryMessenger

@@ -48,8 +48,7 @@ void main() {
     AppDatabase.instance.database = null;
   });
 
-  testWidgets('✓ on a shared entry reports the kept entry',
-      (tester) async {
+  testWidgets('✓ on a shared entry reports the kept entry', (tester) async {
     final entry = Entry(
         id: 1,
         text: 'Lunch',
