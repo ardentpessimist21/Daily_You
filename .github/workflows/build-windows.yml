@@ -84,12 +84,17 @@ jobs:
 
       - run: flutter pub get
 
+      - name: Check toolchain
+        shell: pwsh
+        run: flutter doctor -v
+
       - name: Build
-        shell: bash
+        shell: pwsh
         run: |
-          flutter build windows --release \
-            --build-name=${{ steps.version.outputs.name }} \
+          flutter build windows --release `
+            --build-name=${{ steps.version.outputs.name }} `
             --build-number=${{ steps.version.outputs.num }}
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           echo "::notice::Built Daily You Dev ${{ steps.version.outputs.name }} for Windows"
 
       - uses: actions/upload-artifact@v4
