@@ -1,0 +1,99 @@
+name: Build Windows EXE
+
+# Builds "Daily You Dev" for Windows from this fork, on GitHub's servers.
+# Like the Dev APK, it keeps its own data folder
+# (%APPDATA%\com.example\Daily You Dev), so it never touches the official
+# Daily You's journal on the same PC.
+#
+# Download the zip from the run's "Artifacts" section, extract the whole
+# folder and run daily_you_dev.exe from inside it.
+on:
+  push:
+    branches-ignore:
+      - master
+    # Changes that can't affect the app don't need a new build
+    paths-ignore:
+      - "**/*.md"
+      - "fastlane/**"
+      - "LICENSE.txt"
+      - "ADDITIONAL_TERMS.md"
+      - ".github/FUNDING.yml"
+      - "android/**"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  actions: read
+
+jobs:
+  windows-exe:
+    name: Build Daily You Dev for Windows
+    runs-on: windows-latest
+    env:
+      CL: /D_SILENCE_EXPERIMENTAL_COROUTINE_DEPRECATION_WARNINGS
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: subosito/flutter-action@v2
+        with:
+          flutter-version: "3.47.4"
+          channel: stable
+          cache: true
+
+      # Gives the Windows build the same number as the APK built from the
+      # same commit (3.7.0.<APK run>), so the two can be matched up.
+      - name: Work out version
+        id: version
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          base=$(grep -m1 '^version:' pubspec.yaml | sed -E 's/version: *([0-9.]+).*/\1/')
+          apk=$(gh run list -R "${{ github.repository }}" --workflow build-apk.yml \
+                --commit "${{ github.sha }}" --limit 1 --json number --jq '.[0].number' 2>/dev/null || true)
+          if [ -n "$apk" ]; then
+            num=$apk
+          else
+            # No APK build for this commit; fall back to this workflow's run
+            num=${{ github.run_number }}
+            echo "::warning::No APK build found for this commit; numbered from the Windows run instead."
+          fi
+          echo "name=$base.$num" >> "$GITHUB_OUTPUT"
+          echo "num=$num" >> "$GITHUB_OUTPUT"
+
+      # Windows equivalent of the Android "dev" flavour: own name, own exe,
+      # own data folder (the data folder comes from ProductName).
+      - name: Make it Daily You Dev
+        shell: pwsh
+        run: |
+          $rc = 'windows/runner/Runner.rc'
+          (Get-Content $rc -Raw) `
+            -replace '"FileDescription", "daily_you"', '"FileDescription", "Daily You Dev"' `
+            -replace '"InternalName", "daily_you"', '"InternalName", "daily_you_dev"' `
+            -replace '"OriginalFilename", "daily_you.exe"', '"OriginalFilename", "daily_you_dev.exe"' `
+            -replace '"ProductName", "daily_you"', '"ProductName", "Daily You Dev"' |
+            Set-Content $rc -NoNewline
+          $main = 'windows/runner/main.cpp'
+          (Get-Content $main -Raw) -replace 'L"daily_you"', 'L"Daily You Dev"' |
+            Set-Content $main -NoNewline
+          $cm = 'windows/CMakeLists.txt'
+          (Get-Content $cm -Raw) -replace 'set\(BINARY_NAME "daily_you"\)', 'set(BINARY_NAME "daily_you_dev")' |
+            Set-Content $cm -NoNewline
+          if (-not (Select-String -Path $rc -Pattern 'Daily You Dev' -Quiet)) { throw "Runner.rc wasn't patched" }
+          if (-not (Select-String -Path $cm -Pattern 'daily_you_dev' -Quiet)) { throw "CMakeLists.txt wasn't patched" }
+
+      - run: flutter pub get
+
+      - name: Build
+        shell: bash
+        run: |
+          flutter build windows --release \
+            --build-name=${{ steps.version.outputs.name }} \
+            --build-number=${{ steps.version.outputs.num }}
+          echo "::notice::Built Daily You Dev ${{ steps.version.outputs.name }} for Windows"
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: daily-you-dev-windows-${{ steps.version.outputs.name }}
+          path: build/windows/x64/runner/Release/
+          retention-days: 30
