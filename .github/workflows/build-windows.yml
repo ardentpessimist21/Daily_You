@@ -7,18 +7,9 @@ name: Build Windows EXE
 #
 # Download the zip from the run's "Artifacts" section, extract the whole
 # folder and run daily_you_dev.exe from inside it.
+# Paused from running on every push (Nov 30, 2026). To build one:
+# Actions > Build Windows EXE > Run workflow > pick the branch.
 on:
-  push:
-    branches-ignore:
-      - master
-    # Changes that can't affect the app don't need a new build
-    paths-ignore:
-      - "**/*.md"
-      - "fastlane/**"
-      - "LICENSE.txt"
-      - "ADDITIONAL_TERMS.md"
-      - ".github/FUNDING.yml"
-      - "android/**"
   workflow_dispatch:
 
 permissions:
