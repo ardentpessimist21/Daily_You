@@ -280,6 +280,8 @@ class _AttachmentViewPageState extends State<AttachmentViewPage> {
       showFailureDialog(context, description: description, error: error);
 
   Widget openButton(BuildContext context) {
+    // ExternalOpener is an Android-only plugin
+    if (!Platform.isAndroid) return const SizedBox.shrink();
     return ValueListenableBuilder(
       valueListenable: _currentPageNotifier,
       builder: (context, currentIndex, child) {
