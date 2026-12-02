@@ -35,7 +35,7 @@ jobs:
 
       # Named after the APK it matches: the newest APK built from this
       # commit or one before it, plus the Windows build number kept in
-      # windows/WINDOWS_BUILD, e.g. "3.7.0.74 (Windows 1.1)". Windows only
+      # windows/WINDOWS_BUILD, e.g. "3.7.0.74 (Windows 1.01)". Windows only
       # takes three-part version names, so the file version is
       # 3.7.0 + build 74 and About shows the full label.
       - name: Work out version
