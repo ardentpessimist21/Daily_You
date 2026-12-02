@@ -14,6 +14,7 @@ import 'package:daily_you/models/tag.dart';
 import 'package:daily_you/utils/tag_visuals.dart';
 import 'package:daily_you/widgets/mood_icon.dart';
 import 'package:daily_you/widgets/tag_icon_glyph.dart';
+import 'package:fl_chart/fl_chart.dart';
 import 'package:intl/intl.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -75,9 +76,10 @@ class StatsCard extends StatelessWidget {
   }
 }
 
-/// Mood shares as one bar in the mood colours, best mood on the left.
+/// Mood shares as one bar in the mood colours, best mood on the right
+/// (like upstream 3.11.1), with thin gaps between moods.
 class MoodShareBar extends StatelessWidget {
-  const MoodShareBar({super.key, required this.counts, this.height = 14});
+  const MoodShareBar({super.key, required this.counts, this.height = 10});
 
   final Map<int, int> counts;
   final double height;
@@ -89,22 +91,61 @@ class MoodShareBar extends StatelessWidget {
       borderRadius: BorderRadius.circular(height / 2),
       child: SizedBox(
         height: height,
-        child: total == 0
-            ? ColoredBox(
-                color: Theme.of(context).colorScheme.surfaceContainerHighest)
-            : Row(
-                children: [
-                  for (final mood in Moods.values)
-                    if ((counts[mood] ?? 0) > 0)
-                      Expanded(
-                        flex: counts[mood]!,
-                        child: ColoredBox(color: Moods.colorOf(mood)),
-                      ),
-                ],
-              ),
+        child: ColoredBox(
+          color: Theme.of(context).colorScheme.surfaceContainerHighest,
+          child: total == 0
+              ? const SizedBox.expand()
+              : Row(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    for (final mood in Moods.values.reversed)
+                      if ((counts[mood] ?? 0) > 0)
+                        Expanded(
+                          flex: counts[mood]!,
+                          child: Padding(
+                            padding:
+                                const EdgeInsets.symmetric(horizontal: 0.75),
+                            child: ColoredBox(color: Moods.colorOf(mood)),
+                          ),
+                        ),
+                  ],
+                ),
+        ),
       ),
     );
   }
+}
+
+/// A mood's emoji in a ring of its colour, for chart axes.
+class MoodRing extends StatelessWidget {
+  const MoodRing({super.key, required this.mood, this.size = defaultSize});
+
+  static const double defaultSize = 30;
+  static const double axisSpace = 8;
+  static const double axisWidth = defaultSize + axisSpace;
+
+  /// For a chart's left axis (−2…2).
+  static Widget axisTitle(double value, TitleMeta meta) => SideTitleWidget(
+        meta: meta,
+        space: axisSpace,
+        child: MoodRing(mood: value.round().clamp(-2, 2)),
+      );
+
+  final int mood;
+  final double size;
+
+  @override
+  Widget build(BuildContext context) => Container(
+        width: size,
+        height: size,
+        alignment: Alignment.center,
+        decoration: BoxDecoration(
+          shape: BoxShape.circle,
+          color: Theme.of(context).colorScheme.surfaceContainerLow,
+          border: Border.all(color: Moods.colorOf(mood), width: size / 10),
+        ),
+        child: MoodIcon(moodValue: mood, size: size * 0.5, allowScaling: false),
+      );
 }
 
 /// Mood Summary: the share bar, then each mood's name and count.

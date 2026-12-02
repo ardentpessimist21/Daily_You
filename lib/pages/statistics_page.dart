@@ -2,8 +2,6 @@
 // SPDX-License-Identifier: GPL-3.0-only
 // Additional terms under GPLv3 section 7 apply; see ADDITIONAL_TERMS.md.
 
-import 'dart:math' as math;
-
 import 'package:daily_you/config_provider.dart';
 import 'package:daily_you/fork/future_entries.dart';
 import 'package:daily_you/fork/stats/customize_tags_page.dart';
@@ -20,6 +18,9 @@ import 'package:daily_you/fork/stats/stats_counts.dart';
 import 'package:daily_you/fork/stats/explore_pages.dart';
 import 'package:daily_you/fork/stats/stats_year.dart';
 import 'package:daily_you/time_manager.dart';
+import 'package:daily_you/utils/bucket_combiner.dart';
+import 'package:daily_you/utils/chart_y_range.dart';
+import 'package:daily_you/widgets/value_over_time_chart.dart';
 import 'package:daily_you/models/entry.dart';
 import 'package:daily_you/models/tag.dart';
 import 'package:daily_you/providers/entries_provider.dart';
@@ -210,7 +211,7 @@ class _StatsPageState extends State<StatsPage>
             StatsRangeControls(yearCounts: yearCounts),
             _MoodCard(
               entries: entries,
-              days: days,
+              year: window.year,
               onOpen: () => _explore(const SubjectStatsPage()),
             ),
             _TagTilesSection(
@@ -229,56 +230,70 @@ class _StatsPageState extends State<StatsPage>
   }
 }
 
-/// Mood: the line over the range and the share bar; › opens the Mood page.
+/// Mood, like upstream 3.11.1: the day-by-day line with mood rings on
+/// its axis and the share bar; › (or anywhere) opens the Mood page.
 class _MoodCard extends StatelessWidget {
   const _MoodCard(
-      {required this.entries, required this.days, required this.onOpen});
+      {required this.entries, required this.year, required this.onOpen});
 
   final List<Entry> entries;
-  final StatsDays days;
+  final int? year;
   final VoidCallback onOpen;
 
-  static const _buckets = 24;
+  static const _moodRange = FixedYRange(minY: -2, maxY: 2, interval: 1);
 
   @override
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context)!;
-    final sums = List<double>.filled(_buckets, 0);
-    final counts = List<int>.filled(_buckets, 0);
-    final span = math.max(1, days.dayCount);
+    final colorScheme = Theme.of(context).colorScheme;
+    // One point per day: that day's average mood
+    final byDay = <DateTime, List<int>>{};
     for (final entry in entries) {
       if (entry.mood == null) continue;
-      final day = DateUtils.dateOnly(entry.timeCreate);
-      final offset = day.difference(days.first).inDays.clamp(0, span - 1);
-      final b = (offset * _buckets ~/ span).clamp(0, _buckets - 1);
-      sums[b] += entry.mood! + 2;
-      counts[b]++;
+      (byDay[DateUtils.dateOnly(entry.timeCreate)] ??= []).add(entry.mood!);
     }
-    // Empty slices carry the last mood on, so the line doesn't dip to the
-    // bottom where nothing was logged
-    final points = <double>[];
-    double? last;
-    for (var i = 0; i < _buckets; i++) {
-      if (counts[i] > 0) last = sums[i] / counts[i];
-      if (last != null) points.add(last);
-    }
-    final totals = moodTotals(entries);
-    return StatsCard(
+    final dayMeans = [
+      for (final MapEntry(key: day, value: moods) in byDay.entries)
+        (date: day, value: moods.reduce((a, b) => a + b) / moods.length)
+    ]..sort((a, b) => a.date.compareTo(b.date));
+    return Card.filled(
       key: const ValueKey('stats-mood-card'),
-      title: l10n.tagMoodTitle,
-      onOpen: onOpen,
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          SparkLine(
-            values: points,
-            color: Theme.of(context).colorScheme.secondary,
-            height: 70,
-            max: 4,
-          ),
-          const SizedBox(height: 10),
-          MoodShareBar(counts: totals),
-        ],
+      margin: const EdgeInsets.all(4),
+      color: colorScheme.surfaceContainerLow,
+      clipBehavior: Clip.antiAlias,
+      child: InkWell(
+        onTap: onOpen,
+        child: Padding(
+          padding: const EdgeInsetsDirectional.fromSTEB(16, 12, 16, 14),
+          child: Column(children: [
+            Stack(children: [
+              Center(
+                child: Text(l10n.tagMoodTitle,
+                    style: const TextStyle(
+                        fontSize: 18, fontWeight: FontWeight.bold)),
+              ),
+              Row(mainAxisAlignment: MainAxisAlignment.end, children: [
+                Icon(Icons.chevron_right_rounded,
+                    color: colorScheme.onSurfaceVariant),
+              ]),
+            ]),
+            const SizedBox(height: 4),
+            ValueOverTimeChart(
+              compact: true,
+              title: l10n.tagMoodTitle,
+              dataPoints: dayMeans,
+              hasData: dayMeans.length > 1,
+              yRange: _moodRange,
+              combine: combineByAverage,
+              fixedStart: year == null ? null : DateTime(year!),
+              fixedEnd:
+                  year == null ? null : DateTime(year!, 12, 31, 23, 59, 59),
+              leftAxisWidth: MoodRing.axisWidth,
+              buildLeftTitle: MoodRing.axisTitle,
+            ),
+            MoodShareBar(counts: moodTotals(entries)),
+          ]),
+        ),
       ),
     );
   }

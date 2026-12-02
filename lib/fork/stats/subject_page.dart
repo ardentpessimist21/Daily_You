@@ -28,12 +28,10 @@ import 'package:daily_you/utils/tag_visuals.dart';
 import 'package:daily_you/widgets/app_dialog.dart';
 import 'package:daily_you/widgets/distribution_chart.dart';
 import 'package:daily_you/widgets/label_summary_card.dart';
-import 'package:daily_you/widgets/mood_icon.dart';
 import 'package:daily_you/widgets/tag_icon_glyph.dart';
 import 'package:daily_you/widgets/tag_picker_dialog.dart';
 import 'package:daily_you/widgets/value_by_day_chart.dart';
 import 'package:daily_you/widgets/value_over_time_chart.dart';
-import 'package:fl_chart/fl_chart.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
 
@@ -163,10 +161,8 @@ class _SubjectStatsPageState extends State<SubjectStatsPage> {
         yRange: _moodRange,
         combine: combineByAverage,
         title: l10n.chartOverTimeTitle(l10n.tagMoodTitle),
-        buildLeftTitle: (value, meta) => SideTitleWidget(
-          meta: meta,
-          child: MoodIcon(moodValue: value.toInt(), allowScaling: false),
-        ),
+        leftAxisWidth: MoodRing.axisWidth,
+        buildLeftTitle: MoodRing.axisTitle,
       ),
       MoodSummaryCard(
         title: l10n.chartSummaryTitle(l10n.tagMoodTitle),

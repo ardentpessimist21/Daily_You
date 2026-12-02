@@ -52,7 +52,14 @@ class ValueOverTimeChart extends StatefulWidget {
     this.anchorAtZero = false,
     this.fixedStart,
     this.fixedEnd,
+    this.compact = false,
+    this.leftAxisWidth = 42,
   });
+
+  /// Just the chart, no card or title, for Statistics' Mood card
+  /// (3.7.0.76, like upstream 3.11.1's compact chart).
+  final bool compact;
+  final double leftAxisWidth;
 
   @override
   State<ValueOverTimeChart> createState() => _ValueOverTimeChartState();
@@ -249,9 +256,12 @@ class _ValueOverTimeChartState extends State<ValueOverTimeChart> {
     final labelCount = labelDates.length.clamp(1, 6);
     final chartWidget = LayoutBuilder(
       builder: (context, constraints) {
-        final maxLabelWidth = ((constraints.maxWidth - 84) / labelCount);
+        final rightPad = widget.compact ? 12.0 : 42.0;
+        final maxLabelWidth =
+            ((constraints.maxWidth - widget.leftAxisWidth - rightPad) /
+                labelCount);
         return Padding(
-          padding: const EdgeInsets.only(right: 42, top: 8, bottom: 8),
+          padding: EdgeInsets.only(right: rightPad, top: 8, bottom: 8),
           child: AspectRatio(
             aspectRatio: 2,
             child: LineChart(
@@ -308,7 +318,7 @@ class _ValueOverTimeChartState extends State<ValueOverTimeChart> {
                     sideTitles: SideTitles(
                       showTitles: true,
                       interval: yRange.interval,
-                      reservedSize: 42,
+                      reservedSize: widget.leftAxisWidth,
                       getTitlesWidget: (value, meta) =>
                           widget.buildLeftTitle != null
                               ? widget.buildLeftTitle!(value, meta)
@@ -338,6 +348,10 @@ class _ValueOverTimeChartState extends State<ValueOverTimeChart> {
         );
       },
     );
+
+    if (widget.compact) {
+      return Opacity(opacity: widget.hasData ? 1.0 : 0.3, child: chartWidget);
+    }
 
     return Card.filled(
       color: Theme.of(context).colorScheme.surfaceContainerLow,
