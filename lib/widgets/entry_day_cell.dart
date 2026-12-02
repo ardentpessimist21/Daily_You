@@ -2,6 +2,7 @@
 // SPDX-License-Identifier: GPL-3.0-only
 // Additional terms under GPLv3 section 7 apply; see ADDITIONAL_TERMS.md.
 
+import 'package:daily_you/fork/windows_input.dart';
 import 'dart:ui' as ui;
 
 import 'package:daily_you/l10n/generated/app_localizations.dart';
@@ -290,7 +291,8 @@ class EntryDayCell extends StatelessWidget {
           ? Moods.onColor(dayFill)
           : colorScheme.onSecondaryContainer;
       return MergeSemantics(
-          child: GestureDetector(
+          child: WinHover(
+              child: GestureDetector(
         onTap: selectDay ??
             () async {
               if (isMulti) {
@@ -399,40 +401,41 @@ class EntryDayCell extends StatelessWidget {
             ],
           ),
         ),
-      ));
+      )));
     } else {
       return MergeSemantics(
-          child: GestureDetector(
-              behavior: HitTestBehavior.translucent,
-              onTap: selectDay ?? () => _newEntry(context),
-              onLongPress:
-                  selectDay ?? () => _showPopupMenu(context, entriesProvider),
-              onSecondaryTap:
-                  selectDay ?? () => _showPopupMenu(context, entriesProvider),
-              child: SizedBox(
-                width: cellSize,
-                height: cellSize,
-                child: Container(
-                  margin: const EdgeInsets.all(2),
-                  decoration: BoxDecoration(
-                    color: colorScheme.surfaceContainerLow,
-                    borderRadius: BorderRadius.circular(8),
-                  ),
-                  foregroundDecoration: TimeManager.isSameDay(date, today)
-                      ? _todayRingDecoration(colorScheme)
-                      : null,
-                  child: Center(
-                    child: Text(
-                        '${isJalali ? TimeManager.jalaliDayNumber(date) : date.day}',
-                        style: TimeManager.isSameDay(date, today)
-                            ? TextStyle(
-                                fontSize: 16,
-                                fontWeight: FontWeight.bold,
-                                color: colorScheme.primary)
-                            : const TextStyle(fontSize: 16)),
-                  ),
-                ),
-              )));
+          child: WinHover(
+              child: GestureDetector(
+                  behavior: HitTestBehavior.translucent,
+                  onTap: selectDay ?? () => _newEntry(context),
+                  onLongPress: selectDay ??
+                      () => _showPopupMenu(context, entriesProvider),
+                  onSecondaryTap: selectDay ??
+                      () => _showPopupMenu(context, entriesProvider),
+                  child: SizedBox(
+                    width: cellSize,
+                    height: cellSize,
+                    child: Container(
+                      margin: const EdgeInsets.all(2),
+                      decoration: BoxDecoration(
+                        color: colorScheme.surfaceContainerLow,
+                        borderRadius: BorderRadius.circular(8),
+                      ),
+                      foregroundDecoration: TimeManager.isSameDay(date, today)
+                          ? _todayRingDecoration(colorScheme)
+                          : null,
+                      child: Center(
+                        child: Text(
+                            '${isJalali ? TimeManager.jalaliDayNumber(date) : date.day}',
+                            style: TimeManager.isSameDay(date, today)
+                                ? TextStyle(
+                                    fontSize: 16,
+                                    fontWeight: FontWeight.bold,
+                                    color: colorScheme.primary)
+                                : const TextStyle(fontSize: 16)),
+                      ),
+                    ),
+                  ))));
     }
   }
 

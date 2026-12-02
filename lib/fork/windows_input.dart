@@ -31,6 +31,18 @@ class WinHooks {
   /// Back on the main screen: clears a Gallery selection or goes to Home,
   /// never closes the app.
   static VoidCallback? rootBack;
+
+  /// Pages in select mode (Gallery, Timeline, Tags): each clears its
+  /// selection and says true, if it's the page showing and has one.
+  static final List<bool Function()> selectionClearers = [];
+
+  /// Esc first clears a selection on the page showing (Windows 2)
+  static bool clearSelection() {
+    for (final clear in selectionClearers.reversed.toList()) {
+      if (clear()) return true;
+    }
+    return false;
+  }
 }
 
 /// App-wide shortcuts. Editor shortcuts live in [WinEditorKeys].
@@ -57,18 +69,14 @@ class WinAppKeys extends StatelessWidget {
     if (_atRoot) action?.call();
   }
 
-  static bool get _typing {
-    final focus = FocusManager.instance.primaryFocus?.context;
-    return focus?.findAncestorStateOfType<EditableTextState>() != null ||
-        focus?.widget is EditableText;
-  }
-
   @override
   Widget build(BuildContext context) {
     if (!WinShell.isWindows) return child;
     return CallbackShortcuts(
       bindings: {
-        const SingleActivator(LogicalKeyboardKey.escape): back,
+        const SingleActivator(LogicalKeyboardKey.escape): () {
+          if (!WinHooks.clearSelection()) back();
+        },
         const SingleActivator(LogicalKeyboardKey.arrowLeft, alt: true): back,
         const SingleActivator(LogicalKeyboardKey.digit1, control: true): () =>
             _atRootDo(() => WinHooks.showTab?.call(0)),
@@ -85,34 +93,12 @@ class WinAppKeys extends StatelessWidget {
                   (_) => WinHooks.focusGallerySearch?.call());
             }),
       },
-      // Backspace goes back only when nothing is being typed; while typing
-      // it passes through to the text box (Windows 2 fix)
-      child: Shortcuts(
-        shortcuts: const {
-          SingleActivator(LogicalKeyboardKey.backspace): _BackIntent(),
-        },
-        child: Actions(
-          actions: {_BackIntent: _BackAction()},
-          child: child,
-        ),
+      child: Focus(
+        // Keys still arrive when nothing else has focus
+        autofocus: true,
+        child: child,
       ),
     );
-  }
-}
-
-class _BackIntent extends Intent {
-  const _BackIntent();
-}
-
-class _BackAction extends Action<_BackIntent> {
-  // Disabled while typing: the key then goes on to the text box
-  @override
-  bool isEnabled(_BackIntent intent) => !WinAppKeys._typing;
-
-  @override
-  Object? invoke(_BackIntent intent) {
-    WinAppKeys.back();
-    return null;
   }
 }
 
@@ -297,6 +283,54 @@ class _WinPageKeysState extends State<WinPageKeys> {
   }
 }
 
+/// A soft highlight while the mouse is over a calendar day (Windows).
+class WinHover extends StatefulWidget {
+  const WinHover({super.key, required this.child});
+  final Widget child;
+
+  @override
+  State<WinHover> createState() => _WinHoverState();
+}
+
+class _WinHoverState extends State<WinHover> {
+  bool _hover = false;
+
+  @override
+  Widget build(BuildContext context) {
+    if (!WinShell.isWindows) return widget.child;
+    final cs = Theme.of(context).colorScheme;
+    return MouseRegion(
+      cursor: SystemMouseCursors.click,
+      onEnter: (_) => setState(() => _hover = true),
+      onExit: (_) => setState(() => _hover = false),
+      child: Stack(
+        children: [
+          widget.child,
+          Positioned.fill(
+            child: IgnorePointer(
+              child: AnimatedContainer(
+                duration: const Duration(milliseconds: 120),
+                margin: const EdgeInsets.all(2),
+                decoration: BoxDecoration(
+                  color: _hover
+                      ? cs.onSurface.withValues(alpha: 0.10)
+                      : Colors.transparent,
+                  borderRadius: BorderRadius.circular(8),
+                  border: Border.all(
+                      color: _hover
+                          ? cs.primary.withValues(alpha: 0.55)
+                          : Colors.transparent,
+                      width: 1.5),
+                ),
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
 /// On Windows, "long-press" in a tip becomes "right-click".
 String winMouseText(String text) {
   if (!WinShell.isWindows) return text;
@@ -392,7 +426,7 @@ class KeyboardShortcutsPage extends StatelessWidget {
         (Icons.home_outlined, 'Home / Gallery', 'Ctrl + 1 / Ctrl + 2'),
         (Icons.settings_outlined, 'Settings', 'Ctrl + 3'),
         (Icons.swap_horiz_rounded, 'Previous / next entry or day', '← / →'),
-        (Icons.arrow_back_rounded, 'Go back', 'Esc, Backspace or Alt + ←'),
+        (Icons.arrow_back_rounded, 'Go back', 'Esc or Alt + ←'),
       ]
     ),
     (

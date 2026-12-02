@@ -231,6 +231,7 @@ class _GalleryPageState extends State<GalleryPage>
   @override
   void initState() {
     super.initState();
+    WinHooks.selectionClearers.add(_clearForEsc);
     if (widget.preset == null) {
       WinHooks.focusGallerySearch = () {
         if (mounted) _focusNode.requestFocus();
@@ -365,8 +366,17 @@ class _GalleryPageState extends State<GalleryPage>
     ));
   }
 
+  /// Esc on Windows: clears this page's selection while it's showing
+  bool _clearForEsc() {
+    if (!mounted || !(_selecting)) return false;
+    if (!(ModalRoute.of(context)?.isCurrent ?? true)) return false;
+    setState(_selected.clear);
+    return true;
+  }
+
   @override
   void dispose() {
+    WinHooks.selectionClearers.remove(_clearForEsc);
     GalleryPage.tabRetapped.removeListener(_backToTop);
     if (GalleryPage._backHandler == _onBack) GalleryPage._backHandler = null;
     _snap.dispose();

@@ -2,6 +2,7 @@
 // SPDX-License-Identifier: GPL-3.0-only
 // Additional terms under GPLv3 section 7 apply; see ADDITIONAL_TERMS.md.
 
+import 'package:daily_you/fork/windows_input.dart';
 import 'dart:io';
 import 'dart:math' as math;
 
@@ -52,6 +53,12 @@ class TagsSettings extends StatefulWidget {
 }
 
 class _TagsSettingsState extends State<TagsSettings> {
+  @override
+  void initState() {
+    super.initState();
+    WinHooks.selectionClearers.add(_clearForEsc);
+  }
+
   /// Groups opened by hand; everything starts collapsed. null = Uncategorized.
   final Set<int?> _openIds = {};
   bool _galleryPinsOpen = false;
@@ -78,6 +85,7 @@ class _TagsSettingsState extends State<TagsSettings> {
 
   @override
   void dispose() {
+    WinHooks.selectionClearers.remove(_clearForEsc);
     _searchController.dispose();
     _pageFocus.dispose();
     super.dispose();
@@ -94,6 +102,14 @@ class _TagsSettingsState extends State<TagsSettings> {
       _selectMode = true;
       if (!_selectedIds.remove(tag.id)) _selectedIds.add(tag.id!);
     });
+  }
+
+  /// Esc on Windows: leaves select mode while this page is showing
+  bool _clearForEsc() {
+    if (!mounted || !_selectMode) return false;
+    if (!(ModalRoute.of(context)?.isCurrent ?? true)) return false;
+    _exitSelectMode();
+    return true;
   }
 
   void _exitSelectMode() => setState(() {

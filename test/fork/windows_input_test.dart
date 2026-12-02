@@ -132,7 +132,7 @@ void main() {
         findsOneWidget);
   });
 
-  testWidgets('Backspace deletes while typing, goes back otherwise',
+  testWidgets('Backspace only deletes text, it never goes back',
       (tester) async {
     WinShell.debugOverride = true;
     final text = TextEditingController(text: 'abc');
@@ -151,13 +151,41 @@ void main() {
     await tester.sendKeyEvent(LogicalKeyboardKey.backspace);
     await tester.pump();
     expect(text.text, 'ab');
-    expect(find.byType(TextField), findsOneWidget);
 
     FocusManager.instance.primaryFocus?.unfocus();
     await tester.pump();
     await tester.sendKeyEvent(LogicalKeyboardKey.backspace);
     await tester.pumpAndSettle();
-    expect(find.byType(TextField), findsNothing);
+    expect(find.byType(TextField), findsOneWidget);
+  });
+
+  testWidgets('Esc clears a selection before going back', (tester) async {
+    WinShell.debugOverride = true;
+    var selected = true;
+    bool clearer() {
+      if (!selected) return false;
+      selected = false;
+      return true;
+    }
+
+    WinHooks.selectionClearers.add(clearer);
+    addTearDown(() => WinHooks.selectionClearers.remove(clearer));
+    await tester.pumpWidget(MaterialApp(
+      navigatorKey: WinHooks.navigatorKey,
+      builder: (context, child) => WinAppKeys(child: child!),
+      home: const Scaffold(body: Text('home')),
+    ));
+    WinHooks.navigatorKey.currentState!.push(
+        MaterialPageRoute(builder: (_) => const Scaffold(body: Text('page'))));
+    await tester.pumpAndSettle();
+
+    await tester.sendKeyEvent(LogicalKeyboardKey.escape);
+    await tester.pumpAndSettle();
+    expect(selected, isFalse);
+    expect(find.text('page'), findsOneWidget);
+
+    await tester.sendKeyEvent(LogicalKeyboardKey.escape);
+    await tester.pumpAndSettle();
     expect(find.text('home'), findsOneWidget);
   });
 

@@ -79,7 +79,22 @@ class _EntryTimelinePageState extends State<EntryTimelinePage> {
   PageController? _pageController;
 
   @override
+  void initState() {
+    super.initState();
+    WinHooks.selectionClearers.add(_clearForEsc);
+  }
+
+  /// Esc on Windows: clears this page's selection while it's showing
+  bool _clearForEsc() {
+    if (!mounted || !(_selecting)) return false;
+    if (!(ModalRoute.of(context)?.isCurrent ?? true)) return false;
+    setState(_selected.clear);
+    return true;
+  }
+
+  @override
   void dispose() {
+    WinHooks.selectionClearers.remove(_clearForEsc);
     _pageController?.dispose();
     super.dispose();
   }
