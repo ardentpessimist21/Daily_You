@@ -130,10 +130,16 @@ class WinEditorKeys extends StatelessWidget {
     required this.onClose,
     required this.child,
     this.entryDate,
+    this.onTags,
+    this.onLocations,
   });
 
   final TextEditingController controller;
   final VoidCallback onClose;
+
+  /// Ctrl+T and Ctrl+M (Windows 2): the toolbar's Tags and Locations.
+  final VoidCallback? onTags;
+  final VoidCallback? onLocations;
   final DateTime Function()? entryDate;
   final Widget child;
 
@@ -153,6 +159,14 @@ class WinEditorKeys extends StatelessWidget {
             run(EditorAction.addLink),
         const SingleActivator(LogicalKeyboardKey.keyH,
             control: true, shift: true): () => run(EditorAction.highlight),
+        const SingleActivator(LogicalKeyboardKey.keyQ, control: true): () =>
+            run(EditorAction.time),
+        if (onTags != null)
+          const SingleActivator(LogicalKeyboardKey.keyT, control: true):
+              onTags!,
+        if (onLocations != null)
+          const SingleActivator(LogicalKeyboardKey.keyM, control: true):
+              onLocations!,
         const SingleActivator(LogicalKeyboardKey.keyS, control: true): onClose,
         const SingleActivator(LogicalKeyboardKey.escape): onClose,
       },
@@ -409,6 +423,9 @@ class KeyboardShortcutsPage extends StatelessWidget {
         (Icons.format_italic_rounded, 'Italic', 'Ctrl + I'),
         (Icons.link_rounded, 'Link', 'Ctrl + K'),
         (Icons.border_color_outlined, 'Highlight', 'Ctrl + Shift + H'),
+        (Icons.schedule_rounded, 'Insert a time stamp', 'Ctrl + Q'),
+        (Icons.local_offer_outlined, 'Tags', 'Ctrl + T'),
+        (Icons.place_outlined, 'Locations', 'Ctrl + M'),
         (Icons.undo_rounded, 'Undo / redo', 'Ctrl + Z / Ctrl + Y'),
         (Icons.check_rounded, 'Save and close the editor', 'Ctrl + S or Esc'),
         (
@@ -427,6 +444,7 @@ class KeyboardShortcutsPage extends StatelessWidget {
         (Icons.settings_outlined, 'Settings', 'Ctrl + 3'),
         (Icons.swap_horiz_rounded, 'Previous / next entry or day', '← / →'),
         (Icons.arrow_back_rounded, 'Go back', 'Esc or Alt + ←'),
+        (Icons.lock_open_rounded, 'Unlock with your password', 'Enter'),
       ]
     ),
     (

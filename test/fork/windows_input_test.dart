@@ -194,6 +194,7 @@ void main() {
     expect(find.text('Bold'), findsOneWidget);
     expect(find.text('Ctrl + B'), findsOneWidget);
     expect(find.text('WRITING'), findsOneWidget);
+    await tester.scrollUntilVisible(find.text('Go back'), 100);
     expect(find.text('Go back'), findsOneWidget);
   });
 }

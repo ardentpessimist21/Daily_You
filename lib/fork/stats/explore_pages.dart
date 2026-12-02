@@ -2,6 +2,7 @@
 // SPDX-License-Identifier: GPL-3.0-only
 // Additional terms under GPLv3 section 7 apply; see ADDITIONAL_TERMS.md.
 
+import 'package:daily_you/fork/stats/stats_scope.dart';
 import 'dart:math' as math;
 
 import 'package:daily_you/config_provider.dart';
@@ -18,12 +19,10 @@ import 'package:daily_you/pages/gallery_page.dart';
 import 'package:daily_you/providers/entries_provider.dart';
 import 'package:daily_you/providers/entry_attachments_provider.dart';
 import 'package:daily_you/providers/tags_provider.dart';
-import 'package:daily_you/stats/stats_range.dart';
 import 'package:daily_you/time_manager.dart';
 import 'package:daily_you/utils/tag_visuals.dart';
 import 'package:daily_you/widgets/attachment_cover_thumbnail.dart';
 import 'package:daily_you/widgets/mood_icon.dart';
-import 'package:daily_you/widgets/stat_range_selector.dart';
 import 'package:daily_you/widgets/tag_chip.dart';
 import 'package:daily_you/widgets/vertical_calendar.dart';
 import 'package:intl/intl.dart';
@@ -81,55 +80,34 @@ class _RangedPage extends StatefulWidget {
 }
 
 class _RangedPageState extends State<_RangedPage> {
-  StatsRange _range = StatsRange.allTime;
-  int? _year;
-
   @override
   Widget build(BuildContext context) {
     final past = _pastEntries(context);
-    final entries = entriesForStats(past, _range, _year);
     final yearCounts = entryCountsByYear(past);
-    return Scaffold(
-      appBar: AppBar(title: Text(widget.title), centerTitle: true),
-      body: CustomScrollView(
-        slivers: [
-          SliverToBoxAdapter(
-            child: Padding(
-              padding: const EdgeInsets.fromLTRB(8, 4, 8, 8),
-              child: Column(
-                children: [
-                  StatsRangeSelector(
-                    key: ValueKey(_range),
-                    statsRange: _range,
-                    onSelectionChanged: (range) => setState(() {
-                      _range = range;
-                      _year = null;
-                    }),
+    // Same range as every other Statistics page (3.7.0.76)
+    return ValueListenableBuilder<StatsWindow>(
+      valueListenable: StatsScope.window,
+      builder: (context, window, _) {
+        final entries = entriesForStats(past, window.range, window.year);
+        return Scaffold(
+          appBar: AppBar(title: Text(widget.title), centerTitle: true),
+          body: CustomScrollView(
+            slivers: [
+              SliverToBoxAdapter(
+                child: Padding(
+                  padding: const EdgeInsets.fromLTRB(8, 4, 8, 8),
+                  child: StatsRangeControls(
+                    yearCounts: yearCounts,
+                    extra: widget.extraControls?.call(context) ?? const [],
                   ),
-                  const SizedBox(height: 8),
-                  Wrap(
-                    alignment: WrapAlignment.center,
-                    crossAxisAlignment: WrapCrossAlignment.center,
-                    spacing: 8,
-                    runSpacing: 8,
-                    children: [
-                      if (_range == StatsRange.allTime && yearCounts.length > 1)
-                        StatsYearButton(
-                          year: _year,
-                          counts: yearCounts,
-                          onChanged: (year) => setState(() => _year = year),
-                        ),
-                      ...?widget.extraControls?.call(context),
-                    ],
-                  ),
-                ],
+                ),
               ),
-            ),
+              ...widget.builder(context, entries),
+              const SliverToBoxAdapter(child: SizedBox(height: 24)),
+            ],
           ),
-          ...widget.builder(context, entries),
-          const SliverToBoxAdapter(child: SizedBox(height: 24)),
-        ],
-      ),
+        );
+      },
     );
   }
 }
@@ -618,8 +596,17 @@ class _PlaceThumb extends StatelessWidget {
 
 /// Photos, videos and audio: counts, the busiest day, then everything by
 /// month, newest first. Tap one to open its entry.
-class PhotosPage extends StatelessWidget {
+class PhotosPage extends StatefulWidget {
   const PhotosPage({super.key});
+
+  @override
+  State<PhotosPage> createState() => _PhotosPageState();
+}
+
+/// The Media page (3.7.0.76): Photo · Video · Audio pills show one kind;
+/// tap the picked pill again for everything.
+class _PhotosPageState extends State<PhotosPage> {
+  AttachmentType? _only;
 
   @override
   Widget build(BuildContext context) {
@@ -632,14 +619,42 @@ class PhotosPage extends StatelessWidget {
       title: l10n.statsPhotosTitle,
       builder: (context, entries) {
         final byId = {for (final entry in entries) entry.id: entry};
-        final media = [
+        final allMedia = [
           for (final attachment in attachments)
             if (byId[attachment.entryId] case final entry?) (attachment, entry),
         ]..sort((a, b) => b.$2.timeCreate.compareTo(a.$2.timeCreate));
-        if (media.isEmpty) return [_empty(context)];
-
         int countOf(AttachmentType type) =>
-            media.where((item) => item.$1.type == type).length;
+            allMedia.where((item) => item.$1.type == type).length;
+        final pills = SliverToBoxAdapter(
+          child: Padding(
+            padding: const EdgeInsets.fromLTRB(8, 0, 8, 4),
+            child: Wrap(
+              alignment: WrapAlignment.center,
+              spacing: 8,
+              runSpacing: 8,
+              children: [
+                for (final (type, label) in [
+                  (AttachmentType.image, l10n.statsPhotosLabel),
+                  (AttachmentType.video, l10n.statsVideosLabel),
+                  (AttachmentType.audio, l10n.statsAudioLabel),
+                ])
+                  FilterChip(
+                    key: ValueKey('media-pill-${type.name}'),
+                    label: Text('${label[0].toUpperCase()}${label.substring(1)}'
+                        '  ${NumberFormat.decimalPattern().format(countOf(type))}'),
+                    selected: _only == type,
+                    showCheckmark: false,
+                    onSelected: (_) =>
+                        setState(() => _only = _only == type ? null : type),
+                  ),
+              ],
+            ),
+          ),
+        );
+        final media = _only == null
+            ? allMedia
+            : allMedia.where((item) => item.$1.type == _only).toList();
+        if (media.isEmpty) return [pills, _empty(context)];
         final perDay = <DateTime, int>{};
         for (final (_, entry) in media) {
           perDay.update(DateUtils.dateOnly(entry.timeCreate), (n) => n + 1,
@@ -656,44 +671,8 @@ class PhotosPage extends StatelessWidget {
               .add(item);
         }
 
-        Widget tile(String number, String label) => Expanded(
-              child: Card.filled(
-                margin: const EdgeInsets.symmetric(horizontal: 4),
-                color: colorScheme.surfaceContainerLow,
-                child: Padding(
-                  padding: const EdgeInsets.symmetric(vertical: 10),
-                  child: Column(
-                    children: [
-                      Text(number,
-                          style: const TextStyle(
-                              fontSize: 17, fontWeight: FontWeight.w600)),
-                      Text(label,
-                          style: TextStyle(
-                              fontSize: 11.5,
-                              color: colorScheme.onSurfaceVariant)),
-                    ],
-                  ),
-                ),
-              ),
-            );
-        final number = NumberFormat.decimalPattern();
-
         return [
-          SliverToBoxAdapter(
-            child: Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 8),
-              child: Row(
-                children: [
-                  tile(number.format(countOf(AttachmentType.image)),
-                      l10n.statsPhotosLabel),
-                  tile(number.format(countOf(AttachmentType.video)),
-                      l10n.statsVideosLabel),
-                  tile(number.format(countOf(AttachmentType.audio)),
-                      l10n.statsAudioLabel),
-                ],
-              ),
-            ),
-          ),
+          pills,
           SliverToBoxAdapter(
             child: _card(
               context,

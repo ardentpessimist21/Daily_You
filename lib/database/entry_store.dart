@@ -142,6 +142,23 @@ class EntryStore with ChangeNotifier {
     return entryWithId;
   }
 
+  /// Writes changed entries as they are (same ids), in one transaction.
+  /// For Statistics' mood check and Sync copies (3.7.0.76).
+  Future<void> replaceAll(List<Entry> changed) async {
+    if (changed.isEmpty) return;
+    await AppDatabase.instance.database!.transaction((transaction) async {
+      for (final entry in changed) {
+        await EntryDao.update(entry, executor: transaction);
+      }
+    });
+    final byId = {for (final entry in changed) entry.id: entry};
+    _entries = [for (final entry in _entries) byId[entry.id] ?? entry];
+    _sortEntries();
+    _indexEntriesByDay();
+    await AppDatabase.instance.updateExternalDatabase();
+    notifyListeners();
+  }
+
   Future<void> deleteAll(Function(String) updateStatus) async {
     updateStatus("0%");
     final allEntries = entries.toList();

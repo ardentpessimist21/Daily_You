@@ -1156,7 +1156,7 @@
   "@tagCount": {"placeholders": {"count": {"type": "int"}}},
   "placeCount": "{count, plural, one{{count} place} other{{count} places}}",
   "@placeCount": {"placeholders": {"count": {"type": "int"}}},
-  "photoCount": "{count, plural, one{{count} photo} other{{count} photos}}",
+  "photoCount": "{count, plural, other{{count} media}}",
   "@photoCount": {"placeholders": {"count": {"type": "int"}}},
   "statsTapHint": "Tap a count to explore",
   "@statsTapHint": {},
@@ -1180,7 +1180,7 @@
   "@statsMostUsed": {},
   "statsTopPlaces": "Top places",
   "@statsTopPlaces": {},
-  "statsPhotosTitle": "Photos",
+  "statsPhotosTitle": "Media",
   "@statsPhotosTitle": {},
   "statsPhotosLabel": "photos",
   "@statsPhotosLabel": {},
@@ -1319,5 +1319,237 @@
   "importSkippedFutureTitle": "Some entries left out",
   "@importSkippedFutureTitle": {},
   "importSkippedFuture": "{count, plural, one{1 entry is dated after today, so it wasn't imported. A date in the future usually means a wrong date or time zone in the file.} other{{count} entries are dated after today, so they weren't imported. A date in the future usually means a wrong date or time zone in the file.}}",
-  "@importSkippedFuture": {"placeholders": {"count": {"type": "int"}}}
+  "@importSkippedFuture": {"placeholders": {"count": {"type": "int"}}},
+  "statsInfluencesTitle": "Influences Mood",
+  "@statsInfluencesTitle": {},
+  "statsInfluencesEmpty": "Tags show here once they've been on enough days with a mood to tell.",
+  "@statsInfluencesEmpty": {},
+  "statsInfluenceLifts": "lifts mood",
+  "@statsInfluenceLifts": {},
+  "statsInfluenceLowers": "lowers mood",
+  "@statsInfluenceLowers": {},
+  "statsInfluenceWithout": "without",
+  "@statsInfluenceWithout": {},
+  "statsInfluenceWith": "with",
+  "@statsInfluenceWith": {},
+  "statsMoodOnTagDays": "Mood with {tag}",
+  "@statsMoodOnTagDays": {
+    "placeholders": {
+    "tag": {
+      "type": "String"
+    }
+  }
+},
+  "statsMostUsedTags": "Most used",
+  "@statsMostUsedTags": {},
+  "statsMyTags": "My tags",
+  "@statsMyTags": {},
+  "statsCustomizeMyTags": "Customize My tags",
+  "@statsCustomizeMyTags": {},
+  "statsAddTileTag": "Tag",
+  "@statsAddTileTag": {},
+  "statsShareOfDays": "{percent}% of days",
+  "@statsShareOfDays": {
+    "placeholders": {
+    "percent": {
+      "type": "int"
+    }
+  }
+},
+  "statsMyTagsEmpty": "No tags yet. Tap + Tag to add some.",
+  "@statsMyTagsEmpty": {},
+  "statsWritingTitle": "Writing",
+  "@statsWritingTitle": {},
+  "statsDayStreak": "Day Streak",
+  "@statsDayStreak": {},
+  "statsLongestStreakPill": "Longest Streak {count}",
+  "@statsLongestStreakPill": {
+    "placeholders": {
+    "count": {
+      "type": "int"
+    }
+  }
+},
+  "statsGreatDaysPill": "Great Days {count}",
+  "@statsGreatDaysPill": {
+    "placeholders": {
+    "count": {
+      "type": "int"
+    }
+  }
+},
+  "statsDaysOfDays": "{written} of {total} Days",
+  "@statsDaysOfDays": {
+    "placeholders": {
+    "written": {
+      "type": "int"
+    },
+    "total": {
+      "type": "int"
+    }
+  }
+},
+  "statsWordsTile": "Words",
+  "@statsWordsTile": {},
+  "statsLogsTile": "Logs",
+  "@statsLogsTile": {},
+  "statsWordsPerLogTile": "Words per Log",
+  "@statsWordsPerLogTile": {},
+  "statsDaysLoggedTile": "Days Logged",
+  "@statsDaysLoggedTile": {},
+  "statsLongestLogTile": "Longest Log",
+  "@statsLongestLogTile": {},
+  "statsLongestLogWords": "{count, plural, one{1 word} other{{count} words}}",
+  "@statsLongestLogWords": {
+    "placeholders": {
+    "count": {
+      "type": "int"
+    }
+  }
+},
+  "statsMostActiveDayTile": "{count, plural, one{Most Active Day} other{Most Active Days}}",
+  "@statsMostActiveDayTile": {
+    "placeholders": {
+    "count": {
+      "type": "int"
+    }
+  }
+},
+  "statsAllYears": "All years",
+  "@statsAllYears": {},
+  "statsMoodCleanupTitle": "Check imported moods",
+  "@statsMoodCleanupTitle": {},
+  "statsMoodCleanupIntro": "Some apps save \"no rating\" as the lowest mood. These imported logs have {mood} and haven't been edited since they came in. Check them, then set them to no mood if they weren't really rated.",
+  "@statsMoodCleanupIntro": {"placeholders": {"mood": {"type": "String"}}},
+  "statsMoodCleanupCount": "{count, plural, one{1 log} other{{count} logs}} · {from} – {to}",
+  "@statsMoodCleanupCount": {
+    "placeholders": {
+    "count": {
+      "type": "int"
+    },
+    "from": {
+      "type": "String"
+    },
+    "to": {
+      "type": "String"
+    }
+  }
+},
+  "statsMoodCleanupAction": "Set to no mood",
+  "@statsMoodCleanupAction": {},
+  "statsMoodCleanupNone": "Nothing to fix: no imported logs look like \"no rating\" saved as the lowest mood.",
+  "@statsMoodCleanupNone": {},
+  "statsMoodCleanupDone": "{count, plural, one{1 log set to no mood} other{{count} logs set to no mood}}",
+  "@statsMoodCleanupDone": {
+    "placeholders": {
+    "count": {
+      "type": "int"
+    }
+  }
+},
+  "statsUndo": "Undo",
+  "@statsUndo": {},
+  "syncCopiesTitle": "Sync copies",
+  "@syncCopiesTitle": {},
+  "syncCopiesToReview": "{count, plural, one{1 to review} other{{count} to review}} · {from}",
+  "@syncCopiesToReview": {
+    "placeholders": {
+    "count": {
+      "type": "int"
+    },
+    "from": {
+      "type": "String"
+    }
+  }
+},
+  "syncCopiesNone": "No copies to review",
+  "@syncCopiesNone": {},
+  "syncCopiesIntro": "When both devices change the journal before syncing, the other version is kept here as a copy. Nothing is deleted unless you say so.",
+  "@syncCopiesIntro": {},
+  "syncCopyFromPc": "from your PC",
+  "@syncCopyFromPc": {},
+  "syncCopyFromPhone": "from your phone",
+  "@syncCopyFromPhone": {},
+  "syncCopyFromOther": "from another device",
+  "@syncCopyFromOther": {},
+  "syncCopyTitlePc": "Copy from your PC",
+  "@syncCopyTitlePc": {},
+  "syncCopyTitlePhone": "Copy from your phone",
+  "@syncCopyTitlePhone": {},
+  "syncCopyTitleOther": "Copy from another device",
+  "@syncCopyTitleOther": {},
+  "syncCopyMissing": "Missing here",
+  "@syncCopyMissing": {},
+  "syncCopyMissingHint": "{count, plural, one{1 log is only in the copy} other{{count} logs are only in the copy}}",
+  "@syncCopyMissingHint": {
+    "placeholders": {
+    "count": {
+      "type": "int"
+    }
+  }
+},
+  "syncCopyBringBack": "Bring back",
+  "@syncCopyBringBack": {},
+  "syncCopyBringBackAll": "Bring back all",
+  "@syncCopyBringBackAll": {},
+  "syncCopyDifferent": "Different on your {device}",
+  "@syncCopyDifferent": {
+    "placeholders": {
+    "device": {
+      "type": "String"
+    }
+  }
+},
+  "syncCopyDeviceOther": "other device",
+  "@syncCopyDeviceOther": {},
+  "syncCopyDevicePc": "PC",
+  "@syncCopyDevicePc": {},
+  "syncCopyDevicePhone": "phone",
+  "@syncCopyDevicePhone": {},
+  "syncCopyYours": "Yours",
+  "@syncCopyYours": {},
+  "syncCopyTheirs": "{device}'s",
+  "@syncCopyTheirs": {
+    "placeholders": {
+    "device": {
+      "type": "String"
+    }
+  }
+},
+  "syncCopyKeepMine": "Keep mine",
+  "@syncCopyKeepMine": {},
+  "syncCopyUseTheirs": "Use {device}'s",
+  "@syncCopyUseTheirs": {
+    "placeholders": {
+    "device": {
+      "type": "String"
+    }
+  }
+},
+  "syncCopyKeepBoth": "Keep both",
+  "@syncCopyKeepBoth": {},
+  "syncCopyApply": "Apply",
+  "@syncCopyApply": {},
+  "syncCopyNothing": "Nothing missing or different: this copy matches your journal.",
+  "@syncCopyNothing": {},
+  "syncCopyBroughtBack": "{count, plural, one{Brought back 1 change} other{Brought back {count} changes}}",
+  "@syncCopyBroughtBack": {
+    "placeholders": {
+    "count": {
+      "type": "int"
+    }
+  }
+},
+  "syncCopyDeleteTitle": "Delete this copy?",
+  "@syncCopyDeleteTitle": {},
+  "syncCopyDeleteBody": "Everything you chose is in your journal now. The copy isn't needed unless you want to look again.",
+  "@syncCopyDeleteBody": {},
+  "syncCopyKeepIt": "Keep it",
+  "@syncCopyKeepIt": {},
+  "syncCopyDelete": "Delete",
+  "@syncCopyDelete": {},
+  "syncCopyUnreadable": "This copy couldn't be opened.",
+  "@syncCopyUnreadable": {},
+  "windowsUnlockHint": "Enter to unlock",
+  "@windowsUnlockHint": {}
 }

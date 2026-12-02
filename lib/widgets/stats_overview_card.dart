@@ -40,7 +40,11 @@ class StatsOverviewCard extends StatelessWidget {
     this.primary,
     this.sideItems = const [],
     this.writingItems = const [],
+    this.onStreakTap,
   });
+
+  /// Opens the Writing page from the streak area (3.7.0.76).
+  final VoidCallback? onStreakTap;
 
   @override
   Widget build(BuildContext context) {
@@ -59,32 +63,38 @@ class StatsOverviewCard extends StatelessWidget {
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
-            IntrinsicHeight(
-              child: Row(
-                crossAxisAlignment: CrossAxisAlignment.center,
-                children: [
-                  if (primary != null) _HeroStat(item: primary!),
-                  if (primary != null && sideItems.isNotEmpty)
-                    Padding(
-                      padding: const EdgeInsets.symmetric(horizontal: 14.0),
-                      child: VerticalDivider(
-                          width: 1, thickness: 1, color: dividerColor),
-                    ),
-                  if (sideItems.isNotEmpty)
-                    Flexible(
-                      child: Column(
-                        mainAxisSize: MainAxisSize.min,
-                        mainAxisAlignment: MainAxisAlignment.center,
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          for (var i = 0; i < sideItems.length; i++) ...[
-                            if (i > 0) const SizedBox(height: 8),
-                            _LineItem(item: sideItems[i], constrainWidth: true),
-                          ],
-                        ],
+            InkWell(
+              key: const ValueKey('stats-streak-area'),
+              borderRadius: BorderRadius.circular(12),
+              onTap: onStreakTap,
+              child: IntrinsicHeight(
+                child: Row(
+                  crossAxisAlignment: CrossAxisAlignment.center,
+                  children: [
+                    if (primary != null) _HeroStat(item: primary!),
+                    if (primary != null && sideItems.isNotEmpty)
+                      Padding(
+                        padding: const EdgeInsets.symmetric(horizontal: 14.0),
+                        child: VerticalDivider(
+                            width: 1, thickness: 1, color: dividerColor),
                       ),
-                    ),
-                ],
+                    if (sideItems.isNotEmpty)
+                      Flexible(
+                        child: Column(
+                          mainAxisSize: MainAxisSize.min,
+                          mainAxisAlignment: MainAxisAlignment.center,
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            for (var i = 0; i < sideItems.length; i++) ...[
+                              if (i > 0) const SizedBox(height: 8),
+                              _LineItem(
+                                  item: sideItems[i], constrainWidth: true),
+                            ],
+                          ],
+                        ),
+                      ),
+                  ],
+                ),
               ),
             ),
             if (writingItems.isNotEmpty) ...[

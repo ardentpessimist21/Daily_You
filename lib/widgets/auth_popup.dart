@@ -2,6 +2,7 @@
 // SPDX-License-Identifier: GPL-3.0-only
 // Additional terms under GPLv3 section 7 apply; see ADDITIONAL_TERMS.md.
 
+import 'package:daily_you/fork/windows_shell.dart';
 import 'package:daily_you/l10n/generated/app_localizations.dart';
 import 'package:daily_you/utils/password_store.dart';
 import 'package:material_ui/material_ui.dart';
@@ -255,6 +256,11 @@ class _AuthPopupState extends State<AuthPopup> {
                   keyboardType: widget.mode == AuthPopupMode.unlock && _isPin
                       ? TextInputType.number
                       : TextInputType.text,
+                  // Windows 2: Enter unlocks, like the Unlock button
+                  onFieldSubmitted:
+                      widget.mode == AuthPopupMode.unlock && WinShell.isWindows
+                          ? (_) => _handleSubmit()
+                          : null,
                   decoration: InputDecoration(
                     border: OutlineInputBorder(
                       borderRadius: BorderRadius.all(Radius.circular(12.0)),

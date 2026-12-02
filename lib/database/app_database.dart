@@ -30,6 +30,8 @@ import 'package:logging/logging.dart';
 import 'package:flutter/services.dart' show rootBundle;
 import 'package:path/path.dart';
 import 'package:path_provider/path_provider.dart';
+import 'package:daily_you/fork/sync_copies.dart'
+    show copyName, thisDevice, otherDevice;
 import 'package:sqflite/sqflite.dart';
 
 class DatabaseNewerThanAppException implements Exception {
@@ -285,13 +287,6 @@ class AppDatabase {
     return time.millisecondsSinceEpoch != seen.millisecondsSinceEpoch;
   }
 
-  String _conflictName() {
-    final now = DateTime.now();
-    String two(int n) => n.toString().padLeft(2, '0');
-    return 'daily_you.conflict-${now.year}${two(now.month)}${two(now.day)}'
-        '-${two(now.hour)}${two(now.minute)}${two(now.second)}.db';
-  }
-
   /// Saves this device's journal next to the other one, as a backup copy.
   Future<void> _backUpLocal(FileStore externalLocation) async {
     final exportName =
@@ -301,7 +296,7 @@ class AppDatabase {
       if (!await exportSnapshotTo(exportPath)) return;
       final bytes = await internalStore.read(exportName);
       if (bytes == null) return;
-      if (await externalLocation.write(_conflictName(), bytes)) {
+      if (await externalLocation.write(copyName(thisDevice), bytes)) {
         conflictBackups.value++;
       }
     } finally {
@@ -313,7 +308,7 @@ class AppDatabase {
   Future<void> _backUpExternal(FileStore externalLocation) async {
     final bytes = await externalLocation.read(databaseFileName);
     if (bytes == null) return;
-    if (await externalLocation.write(_conflictName(), bytes)) {
+    if (await externalLocation.write(copyName(otherDevice), bytes)) {
       conflictBackups.value++;
     }
   }

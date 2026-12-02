@@ -357,11 +357,18 @@ class _AddEditEntryPageState extends State<AddEditEntryPage>
                 onLeave(kept, _deletingEntry ? _entry.id : null);
               }
             },
-            // Windows: Ctrl+B/I/K, Ctrl+Shift+H, Ctrl+S and Esc
+            // Windows: Ctrl+B/I/K/Q/T/M, Ctrl+Shift+H, Ctrl+S and Esc
             child: WinEditorKeys(
               controller: _textEditingController,
               entryDate: () => entryDate ?? DateTime.now(),
               onClose: () => Navigator.of(context).maybePop(),
+              onTags: () => showAppDialog(
+                context: context,
+                builder: (_) => TagPickerDialog(
+                    mode: TagPickerMode.attach, source: _tagSource),
+              ),
+              onLocations: () =>
+                  Places.showPlaceSheet(context, _textEditingController),
               child: Scaffold(
                 // The action bar overlay handles the keyboard (Update L2)
                 resizeToAvoidBottomInset: false,
