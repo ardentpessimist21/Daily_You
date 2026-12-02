@@ -9,8 +9,9 @@ import 'dart:async';
 
 import 'package:daily_you/fork/editor_buttons.dart';
 import 'package:daily_you/fork/windows_shell.dart';
+import 'package:daily_you/widgets/settings_group.dart';
 import 'package:flutter/gestures.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter/services.dart';
 
 /// What the app-wide shortcuts reach into. Home, Gallery and the tabs fill
@@ -361,80 +362,107 @@ class WinSideways extends StatelessWidget {
   }
 }
 
-/// Settings › Keyboard shortcuts (Windows only): just the list.
+/// Settings › Keyboard shortcuts (Windows only): just the list, laid out
+/// like the other Settings pages.
 class KeyboardShortcutsPage extends StatelessWidget {
   const KeyboardShortcutsPage({super.key});
 
-  static const List<(String, List<(String, String)>)> groups = [
+  static const List<(String, List<(IconData, String, String)>)> groups = [
     (
       'Writing',
       [
-        ('Ctrl + B', 'Bold'),
-        ('Ctrl + I', 'Italic'),
-        ('Ctrl + K', 'Link'),
-        ('Ctrl + Shift + H', 'Highlight'),
-        ('Ctrl + Z / Ctrl + Y', 'Undo / redo'),
-        ('Ctrl + S or Esc', 'Save and close the editor'),
-        ('Right-click a toolbar button', 'Its hold action'),
+        (Icons.format_bold_rounded, 'Bold', 'Ctrl + B'),
+        (Icons.format_italic_rounded, 'Italic', 'Ctrl + I'),
+        (Icons.link_rounded, 'Link', 'Ctrl + K'),
+        (Icons.border_color_outlined, 'Highlight', 'Ctrl + Shift + H'),
+        (Icons.undo_rounded, 'Undo / redo', 'Ctrl + Z / Ctrl + Y'),
+        (Icons.check_rounded, 'Save and close the editor', 'Ctrl + S or Esc'),
+        (
+          Icons.mouse_outlined,
+          'A toolbar button\'s hold action',
+          'Right-click the button'
+        ),
       ]
     ),
     (
       'Getting around',
       [
-        ('Ctrl + N', 'New entry for today'),
-        ('Ctrl + F', 'Search in Gallery'),
-        ('Ctrl + 1 / Ctrl + 2', 'Home / Gallery'),
-        ('Ctrl + 3', 'Settings'),
-        ('← / →', 'Previous / next entry or day'),
-        ('Esc, Backspace or Alt + ←', 'Go back'),
+        (Icons.add_rounded, 'New entry for today', 'Ctrl + N'),
+        (Icons.search_rounded, 'Search in Gallery', 'Ctrl + F'),
+        (Icons.home_outlined, 'Home / Gallery', 'Ctrl + 1 / Ctrl + 2'),
+        (Icons.settings_outlined, 'Settings', 'Ctrl + 3'),
+        (Icons.swap_horiz_rounded, 'Previous / next entry or day', '← / →'),
+        (Icons.arrow_back_rounded, 'Go back', 'Esc, Backspace or Alt + ←'),
       ]
     ),
     (
       'Mouse',
       [
-        ('Right-click an entry', 'Select it'),
-        ('Ctrl + click', 'Add to the selection'),
-        ('Right-click a calendar day', 'Its menu'),
-        ('Right-click a month or year', 'Pick days or a range (filter)'),
-        ('Mouse wheel or drag', 'Scroll a row of chips or pills'),
+        (
+          Icons.check_circle_outline_rounded,
+          'Select an entry',
+          'Right-click it'
+        ),
+        (
+          Icons.add_circle_outline_rounded,
+          'Add to the selection',
+          'Ctrl + click'
+        ),
+        (
+          Icons.calendar_month_outlined,
+          'A calendar day\'s menu',
+          'Right-click the day'
+        ),
+        (
+          Icons.date_range_outlined,
+          'Pick days or a range (filter)',
+          'Right-click a month or year'
+        ),
+        (
+          Icons.swipe_outlined,
+          'Scroll a row of chips or pills',
+          'Mouse wheel or drag'
+        ),
       ]
     ),
   ];
 
   @override
   Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    final cs = theme.colorScheme;
+    final cs = Theme.of(context).colorScheme;
     return Scaffold(
-      appBar: AppBar(title: const Text('Keyboard shortcuts')),
+      appBar: AppBar(
+        title: const Text('Keyboard shortcuts'),
+        centerTitle: true,
+      ),
       body: ListView(
-        padding: const EdgeInsets.fromLTRB(16, 8, 16, 24),
+        padding: const EdgeInsets.only(top: 8, bottom: 8),
         children: [
-          for (final (title, rows) in groups) ...[
-            Padding(
-              padding: const EdgeInsets.fromLTRB(8, 16, 8, 8),
-              child: Text(title,
-                  style:
-                      theme.textTheme.titleSmall?.copyWith(color: cs.primary)),
-            ),
-            Card(
-              margin: EdgeInsets.zero,
-              color: cs.surfaceContainerLow,
-              elevation: 0,
-              child: Column(
-                children: [
-                  for (final (keys, does) in rows)
-                    ListTile(
-                      dense: true,
-                      title: Text(does),
-                      trailing: Text(keys,
-                          style: theme.textTheme.labelLarge
-                              ?.copyWith(color: cs.onSurfaceVariant)),
-                    ),
-                ],
-              ),
-            ),
-          ],
+          for (final (title, rows) in groups)
+            SettingsGroup(title: title, children: [
+              for (final (icon, does, keys) in rows)
+                Padding(
+                  padding:
+                      const EdgeInsets.symmetric(vertical: 12, horizontal: 16),
+                  child: Row(
+                    children: [
+                      Icon(icon, color: cs.onSurfaceVariant),
+                      const SizedBox(width: 16),
+                      Expanded(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text(does,
+                                style: const TextStyle(
+                                    fontSize: 16, fontWeight: FontWeight.w500)),
+                            Text(keys, style: const TextStyle(fontSize: 14)),
+                          ],
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+            ]),
         ],
       ),
     );

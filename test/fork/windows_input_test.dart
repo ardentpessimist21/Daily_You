@@ -8,7 +8,7 @@ import 'package:daily_you/fork/windows_input.dart';
 import 'package:daily_you/fork/windows_shell.dart';
 import 'package:daily_you/widgets/editor_action_bar/action_bar_pill.dart';
 import 'package:flutter/gestures.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 
@@ -165,6 +165,7 @@ void main() {
     await tester.pumpWidget(const MaterialApp(home: KeyboardShortcutsPage()));
     expect(find.text('Bold'), findsOneWidget);
     expect(find.text('Ctrl + B'), findsOneWidget);
+    expect(find.text('WRITING'), findsOneWidget);
     expect(find.text('Go back'), findsOneWidget);
   });
 }
