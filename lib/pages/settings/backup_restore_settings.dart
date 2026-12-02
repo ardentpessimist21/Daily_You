@@ -4,6 +4,9 @@
 
 import 'dart:io';
 
+import 'package:daily_you/database/app_database.dart';
+import 'package:daily_you/fork/sync_copies.dart';
+import 'package:daily_you/fork/sync_copies_page.dart';
 import 'package:daily_you/config_provider.dart';
 import 'package:daily_you/device_info_service.dart';
 import 'package:daily_you/main.dart';
@@ -276,6 +279,15 @@ class _BackupRestoreSettingsState extends State<BackupRestoreSettings> {
       body: ListView(
         padding: const EdgeInsets.only(top: 8, bottom: 8),
         children: [
+          // Sync copies (3.7.0.76), when the journal syncs or copies exist
+          ValueListenableBuilder<List<SyncCopy>>(
+            valueListenable: SyncCopies.all,
+            builder: (context, copies, _) =>
+                AppDatabase.instance.usingExternalLocation() ||
+                        copies.isNotEmpty
+                    ? const SettingsGroup(children: [SyncCopiesRow()])
+                    : const SizedBox(),
+          ),
           SettingsGroup(children: [
             SettingsIconAction(
                 title: AppLocalizations.of(context)!.settingsRestore,

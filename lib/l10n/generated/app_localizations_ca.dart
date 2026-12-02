@@ -2066,8 +2066,7 @@ class AppLocalizationsCa extends AppLocalizations {
     String _temp0 = intl.Intl.pluralLogic(
       count,
       locale: localeName,
-      other: '$count photos',
-      one: '$count photo',
+      other: '$count media',
     );
     return '$_temp0';
   }
@@ -2106,7 +2105,7 @@ class AppLocalizationsCa extends AppLocalizations {
   String get statsTopPlaces => 'Top places';
 
   @override
-  String get statsPhotosTitle => 'Photos';
+  String get statsPhotosTitle => 'Media';
 
   @override
   String get statsPhotosLabel => 'photos';
@@ -2359,4 +2358,275 @@ class AppLocalizationsCa extends AppLocalizations {
     );
     return '$_temp0';
   }
+
+  @override
+  String get statsInfluencesTitle => 'Influences Mood';
+
+  @override
+  String get statsInfluencesEmpty =>
+      'Tags show here once they\'ve been on enough days with a mood to tell.';
+
+  @override
+  String get statsInfluenceLifts => 'lifts mood';
+
+  @override
+  String get statsInfluenceLowers => 'lowers mood';
+
+  @override
+  String get statsInfluenceWithout => 'without';
+
+  @override
+  String get statsInfluenceWith => 'with';
+
+  @override
+  String statsMoodOnTagDays(String tag) {
+    return 'Mood with $tag';
+  }
+
+  @override
+  String get statsMostUsedTags => 'Most used';
+
+  @override
+  String get statsMyTags => 'My tags';
+
+  @override
+  String get statsCustomizeMyTags => 'Customize My tags';
+
+  @override
+  String get statsAddTileTag => 'Tag';
+
+  @override
+  String statsShareOfDays(int percent) {
+    return '$percent% of days';
+  }
+
+  @override
+  String get statsMyTagsEmpty => 'No tags yet. Tap + Tag to add some.';
+
+  @override
+  String get statsWritingTitle => 'Writing';
+
+  @override
+  String get statsDayStreak => 'Day Streak';
+
+  @override
+  String statsLongestStreakPill(int count) {
+    return 'Longest Streak $count';
+  }
+
+  @override
+  String statsGreatDaysPill(int count) {
+    return 'Great Days $count';
+  }
+
+  @override
+  String statsDaysOfDays(int written, int total) {
+    return '$written of $total Days';
+  }
+
+  @override
+  String get statsWordsTile => 'Words';
+
+  @override
+  String get statsLogsTile => 'Logs';
+
+  @override
+  String get statsWordsPerLogTile => 'Words per Log';
+
+  @override
+  String get statsDaysLoggedTile => 'Days Logged';
+
+  @override
+  String get statsLongestLogTile => 'Longest Log';
+
+  @override
+  String statsLongestLogWords(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count words',
+      one: '1 word',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String statsMostActiveDayTile(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: 'Most Active Days',
+      one: 'Most Active Day',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get statsMoodCleanupTitle => 'Check imported moods';
+
+  @override
+  String statsMoodCleanupIntro(String mood) {
+    return 'Some apps save \"no rating\" as the lowest mood. These imported logs have $mood and haven\'t been edited since they came in. Check them, then set them to no mood if they weren\'t really rated.';
+  }
+
+  @override
+  String statsMoodCleanupCount(int count, String from, String to) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count logs',
+      one: '1 log',
+    );
+    return '$_temp0 · $from – $to';
+  }
+
+  @override
+  String get statsMoodCleanupAction => 'Set to no mood';
+
+  @override
+  String get statsMoodCleanupNone =>
+      'Nothing to fix: no imported logs look like \"no rating\" saved as the lowest mood.';
+
+  @override
+  String statsMoodCleanupDone(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count logs set to no mood',
+      one: '1 log set to no mood',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get statsUndo => 'Undo';
+
+  @override
+  String get syncCopiesTitle => 'Sync copies';
+
+  @override
+  String syncCopiesToReview(int count, String from) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count to review',
+      one: '1 to review',
+    );
+    return '$_temp0 · $from';
+  }
+
+  @override
+  String get syncCopiesNone => 'No copies to review';
+
+  @override
+  String get syncCopiesIntro =>
+      'When both devices change the journal before syncing, the other version is kept here as a copy. Nothing is deleted unless you say so.';
+
+  @override
+  String get syncCopyFromPc => 'from your PC';
+
+  @override
+  String get syncCopyFromPhone => 'from your phone';
+
+  @override
+  String get syncCopyFromOther => 'from another device';
+
+  @override
+  String get syncCopyTitlePc => 'Copy from your PC';
+
+  @override
+  String get syncCopyTitlePhone => 'Copy from your phone';
+
+  @override
+  String get syncCopyTitleOther => 'Copy from another device';
+
+  @override
+  String get syncCopyMissing => 'Missing here';
+
+  @override
+  String syncCopyMissingHint(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count logs are only in the copy',
+      one: '1 log is only in the copy',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get syncCopyBringBack => 'Bring back';
+
+  @override
+  String get syncCopyBringBackAll => 'Bring back all';
+
+  @override
+  String syncCopyDifferent(String device) {
+    return 'Different on your $device';
+  }
+
+  @override
+  String get syncCopyDeviceOther => 'other device';
+
+  @override
+  String get syncCopyDevicePc => 'PC';
+
+  @override
+  String get syncCopyDevicePhone => 'phone';
+
+  @override
+  String get syncCopyYours => 'Yours';
+
+  @override
+  String syncCopyTheirs(String device) {
+    return '$device\'s';
+  }
+
+  @override
+  String get syncCopyKeepMine => 'Keep mine';
+
+  @override
+  String syncCopyUseTheirs(String device) {
+    return 'Use $device\'s';
+  }
+
+  @override
+  String get syncCopyKeepBoth => 'Keep both';
+
+  @override
+  String get syncCopyApply => 'Apply';
+
+  @override
+  String get syncCopyNothing =>
+      'Nothing missing or different: this copy matches your journal.';
+
+  @override
+  String syncCopyBroughtBack(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: 'Brought back $count changes',
+      one: 'Brought back 1 change',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get syncCopyDeleteTitle => 'Delete this copy?';
+
+  @override
+  String get syncCopyDeleteBody =>
+      'Everything you chose is in your journal now. The copy isn\'t needed unless you want to look again.';
+
+  @override
+  String get syncCopyKeepIt => 'Keep it';
+
+  @override
+  String get syncCopyDelete => 'Delete';
+
+  @override
+  String get syncCopyUnreadable => 'This copy couldn\'t be opened.';
+
+  @override
+  String get windowsUnlockHint => 'Enter to unlock';
 }

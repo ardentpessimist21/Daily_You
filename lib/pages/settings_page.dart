@@ -3,6 +3,7 @@
 // Additional terms under GPLv3 section 7 apply; see ADDITIONAL_TERMS.md.
 
 import 'dart:io';
+import 'package:daily_you/fork/sync_copies_page.dart';
 import 'package:daily_you/config_provider.dart';
 import 'package:daily_you/fork/places.dart';
 import 'package:daily_you/fork/profile.dart';
@@ -167,6 +168,7 @@ class _SettingsPageState extends State<SettingsPage> {
             SettingsCategory(
                 title: l10n.settingsBackupRestoreTitle,
                 icon: Icons.sync_rounded,
+                decorateIcon: (icon) => ReviewDot(child: icon),
                 page: BackupRestoreSettings()),
             SettingsCategory(
                 title: l10n.settingsStorageTitle,

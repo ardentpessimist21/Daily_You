@@ -3555,7 +3555,7 @@ abstract class AppLocalizations {
   /// No description provided for @photoCount.
   ///
   /// In en, this message translates to:
-  /// **'{count, plural, one{{count} photo} other{{count} photos}}'**
+  /// **'{count, plural, other{{count} media}}'**
   String photoCount(int count);
 
   /// No description provided for @statsTapHint.
@@ -3627,7 +3627,7 @@ abstract class AppLocalizations {
   /// No description provided for @statsPhotosTitle.
   ///
   /// In en, this message translates to:
-  /// **'Photos'**
+  /// **'Media'**
   String get statsPhotosTitle;
 
   /// No description provided for @statsPhotosLabel.
@@ -4043,6 +4043,390 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'{count, plural, one{1 entry is dated after today, so it wasn\'t imported. A date in the future usually means a wrong date or time zone in the file.} other{{count} entries are dated after today, so they weren\'t imported. A date in the future usually means a wrong date or time zone in the file.}}'**
   String importSkippedFuture(int count);
+
+  /// No description provided for @statsInfluencesTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Influences Mood'**
+  String get statsInfluencesTitle;
+
+  /// No description provided for @statsInfluencesEmpty.
+  ///
+  /// In en, this message translates to:
+  /// **'Tags show here once they\'ve been on enough days with a mood to tell.'**
+  String get statsInfluencesEmpty;
+
+  /// No description provided for @statsInfluenceLifts.
+  ///
+  /// In en, this message translates to:
+  /// **'lifts mood'**
+  String get statsInfluenceLifts;
+
+  /// No description provided for @statsInfluenceLowers.
+  ///
+  /// In en, this message translates to:
+  /// **'lowers mood'**
+  String get statsInfluenceLowers;
+
+  /// No description provided for @statsInfluenceWithout.
+  ///
+  /// In en, this message translates to:
+  /// **'without'**
+  String get statsInfluenceWithout;
+
+  /// No description provided for @statsInfluenceWith.
+  ///
+  /// In en, this message translates to:
+  /// **'with'**
+  String get statsInfluenceWith;
+
+  /// No description provided for @statsMoodOnTagDays.
+  ///
+  /// In en, this message translates to:
+  /// **'Mood with {tag}'**
+  String statsMoodOnTagDays(String tag);
+
+  /// No description provided for @statsMostUsedTags.
+  ///
+  /// In en, this message translates to:
+  /// **'Most used'**
+  String get statsMostUsedTags;
+
+  /// No description provided for @statsMyTags.
+  ///
+  /// In en, this message translates to:
+  /// **'My tags'**
+  String get statsMyTags;
+
+  /// No description provided for @statsCustomizeMyTags.
+  ///
+  /// In en, this message translates to:
+  /// **'Customize My tags'**
+  String get statsCustomizeMyTags;
+
+  /// No description provided for @statsAddTileTag.
+  ///
+  /// In en, this message translates to:
+  /// **'Tag'**
+  String get statsAddTileTag;
+
+  /// No description provided for @statsShareOfDays.
+  ///
+  /// In en, this message translates to:
+  /// **'{percent}% of days'**
+  String statsShareOfDays(int percent);
+
+  /// No description provided for @statsMyTagsEmpty.
+  ///
+  /// In en, this message translates to:
+  /// **'No tags yet. Tap + Tag to add some.'**
+  String get statsMyTagsEmpty;
+
+  /// No description provided for @statsWritingTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Writing'**
+  String get statsWritingTitle;
+
+  /// No description provided for @statsDayStreak.
+  ///
+  /// In en, this message translates to:
+  /// **'Day Streak'**
+  String get statsDayStreak;
+
+  /// No description provided for @statsLongestStreakPill.
+  ///
+  /// In en, this message translates to:
+  /// **'Longest Streak {count}'**
+  String statsLongestStreakPill(int count);
+
+  /// No description provided for @statsGreatDaysPill.
+  ///
+  /// In en, this message translates to:
+  /// **'Great Days {count}'**
+  String statsGreatDaysPill(int count);
+
+  /// No description provided for @statsDaysOfDays.
+  ///
+  /// In en, this message translates to:
+  /// **'{written} of {total} Days'**
+  String statsDaysOfDays(int written, int total);
+
+  /// No description provided for @statsWordsTile.
+  ///
+  /// In en, this message translates to:
+  /// **'Words'**
+  String get statsWordsTile;
+
+  /// No description provided for @statsLogsTile.
+  ///
+  /// In en, this message translates to:
+  /// **'Logs'**
+  String get statsLogsTile;
+
+  /// No description provided for @statsWordsPerLogTile.
+  ///
+  /// In en, this message translates to:
+  /// **'Words per Log'**
+  String get statsWordsPerLogTile;
+
+  /// No description provided for @statsDaysLoggedTile.
+  ///
+  /// In en, this message translates to:
+  /// **'Days Logged'**
+  String get statsDaysLoggedTile;
+
+  /// No description provided for @statsLongestLogTile.
+  ///
+  /// In en, this message translates to:
+  /// **'Longest Log'**
+  String get statsLongestLogTile;
+
+  /// No description provided for @statsLongestLogWords.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, one{1 word} other{{count} words}}'**
+  String statsLongestLogWords(int count);
+
+  /// No description provided for @statsMostActiveDayTile.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, one{Most Active Day} other{Most Active Days}}'**
+  String statsMostActiveDayTile(int count);
+
+  /// No description provided for @statsMoodCleanupTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Check imported moods'**
+  String get statsMoodCleanupTitle;
+
+  /// No description provided for @statsMoodCleanupIntro.
+  ///
+  /// In en, this message translates to:
+  /// **'Some apps save \"no rating\" as the lowest mood. These imported logs have {mood} and haven\'t been edited since they came in. Check them, then set them to no mood if they weren\'t really rated.'**
+  String statsMoodCleanupIntro(String mood);
+
+  /// No description provided for @statsMoodCleanupCount.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, one{1 log} other{{count} logs}} · {from} – {to}'**
+  String statsMoodCleanupCount(int count, String from, String to);
+
+  /// No description provided for @statsMoodCleanupAction.
+  ///
+  /// In en, this message translates to:
+  /// **'Set to no mood'**
+  String get statsMoodCleanupAction;
+
+  /// No description provided for @statsMoodCleanupNone.
+  ///
+  /// In en, this message translates to:
+  /// **'Nothing to fix: no imported logs look like \"no rating\" saved as the lowest mood.'**
+  String get statsMoodCleanupNone;
+
+  /// No description provided for @statsMoodCleanupDone.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, one{1 log set to no mood} other{{count} logs set to no mood}}'**
+  String statsMoodCleanupDone(int count);
+
+  /// No description provided for @statsUndo.
+  ///
+  /// In en, this message translates to:
+  /// **'Undo'**
+  String get statsUndo;
+
+  /// No description provided for @syncCopiesTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Sync copies'**
+  String get syncCopiesTitle;
+
+  /// No description provided for @syncCopiesToReview.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, one{1 to review} other{{count} to review}} · {from}'**
+  String syncCopiesToReview(int count, String from);
+
+  /// No description provided for @syncCopiesNone.
+  ///
+  /// In en, this message translates to:
+  /// **'No copies to review'**
+  String get syncCopiesNone;
+
+  /// No description provided for @syncCopiesIntro.
+  ///
+  /// In en, this message translates to:
+  /// **'When both devices change the journal before syncing, the other version is kept here as a copy. Nothing is deleted unless you say so.'**
+  String get syncCopiesIntro;
+
+  /// No description provided for @syncCopyFromPc.
+  ///
+  /// In en, this message translates to:
+  /// **'from your PC'**
+  String get syncCopyFromPc;
+
+  /// No description provided for @syncCopyFromPhone.
+  ///
+  /// In en, this message translates to:
+  /// **'from your phone'**
+  String get syncCopyFromPhone;
+
+  /// No description provided for @syncCopyFromOther.
+  ///
+  /// In en, this message translates to:
+  /// **'from another device'**
+  String get syncCopyFromOther;
+
+  /// No description provided for @syncCopyTitlePc.
+  ///
+  /// In en, this message translates to:
+  /// **'Copy from your PC'**
+  String get syncCopyTitlePc;
+
+  /// No description provided for @syncCopyTitlePhone.
+  ///
+  /// In en, this message translates to:
+  /// **'Copy from your phone'**
+  String get syncCopyTitlePhone;
+
+  /// No description provided for @syncCopyTitleOther.
+  ///
+  /// In en, this message translates to:
+  /// **'Copy from another device'**
+  String get syncCopyTitleOther;
+
+  /// No description provided for @syncCopyMissing.
+  ///
+  /// In en, this message translates to:
+  /// **'Missing here'**
+  String get syncCopyMissing;
+
+  /// No description provided for @syncCopyMissingHint.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, one{1 log is only in the copy} other{{count} logs are only in the copy}}'**
+  String syncCopyMissingHint(int count);
+
+  /// No description provided for @syncCopyBringBack.
+  ///
+  /// In en, this message translates to:
+  /// **'Bring back'**
+  String get syncCopyBringBack;
+
+  /// No description provided for @syncCopyBringBackAll.
+  ///
+  /// In en, this message translates to:
+  /// **'Bring back all'**
+  String get syncCopyBringBackAll;
+
+  /// No description provided for @syncCopyDifferent.
+  ///
+  /// In en, this message translates to:
+  /// **'Different on your {device}'**
+  String syncCopyDifferent(String device);
+
+  /// No description provided for @syncCopyDeviceOther.
+  ///
+  /// In en, this message translates to:
+  /// **'other device'**
+  String get syncCopyDeviceOther;
+
+  /// No description provided for @syncCopyDevicePc.
+  ///
+  /// In en, this message translates to:
+  /// **'PC'**
+  String get syncCopyDevicePc;
+
+  /// No description provided for @syncCopyDevicePhone.
+  ///
+  /// In en, this message translates to:
+  /// **'phone'**
+  String get syncCopyDevicePhone;
+
+  /// No description provided for @syncCopyYours.
+  ///
+  /// In en, this message translates to:
+  /// **'Yours'**
+  String get syncCopyYours;
+
+  /// No description provided for @syncCopyTheirs.
+  ///
+  /// In en, this message translates to:
+  /// **'{device}\'s'**
+  String syncCopyTheirs(String device);
+
+  /// No description provided for @syncCopyKeepMine.
+  ///
+  /// In en, this message translates to:
+  /// **'Keep mine'**
+  String get syncCopyKeepMine;
+
+  /// No description provided for @syncCopyUseTheirs.
+  ///
+  /// In en, this message translates to:
+  /// **'Use {device}\'s'**
+  String syncCopyUseTheirs(String device);
+
+  /// No description provided for @syncCopyKeepBoth.
+  ///
+  /// In en, this message translates to:
+  /// **'Keep both'**
+  String get syncCopyKeepBoth;
+
+  /// No description provided for @syncCopyApply.
+  ///
+  /// In en, this message translates to:
+  /// **'Apply'**
+  String get syncCopyApply;
+
+  /// No description provided for @syncCopyNothing.
+  ///
+  /// In en, this message translates to:
+  /// **'Nothing missing or different: this copy matches your journal.'**
+  String get syncCopyNothing;
+
+  /// No description provided for @syncCopyBroughtBack.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, one{Brought back 1 change} other{Brought back {count} changes}}'**
+  String syncCopyBroughtBack(int count);
+
+  /// No description provided for @syncCopyDeleteTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Delete this copy?'**
+  String get syncCopyDeleteTitle;
+
+  /// No description provided for @syncCopyDeleteBody.
+  ///
+  /// In en, this message translates to:
+  /// **'Everything you chose is in your journal now. The copy isn\'t needed unless you want to look again.'**
+  String get syncCopyDeleteBody;
+
+  /// No description provided for @syncCopyKeepIt.
+  ///
+  /// In en, this message translates to:
+  /// **'Keep it'**
+  String get syncCopyKeepIt;
+
+  /// No description provided for @syncCopyDelete.
+  ///
+  /// In en, this message translates to:
+  /// **'Delete'**
+  String get syncCopyDelete;
+
+  /// No description provided for @syncCopyUnreadable.
+  ///
+  /// In en, this message translates to:
+  /// **'This copy couldn\'t be opened.'**
+  String get syncCopyUnreadable;
+
+  /// No description provided for @windowsUnlockHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Enter to unlock'**
+  String get windowsUnlockHint;
 }
 
 class _AppLocalizationsDelegate

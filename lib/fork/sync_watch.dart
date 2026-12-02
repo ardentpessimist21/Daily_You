@@ -4,6 +4,7 @@
 
 import 'dart:async';
 
+import 'package:daily_you/fork/sync_copies.dart';
 import 'package:daily_you/database/app_database.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -20,6 +21,7 @@ class SyncOnResume with WidgetsBindingObserver {
     if (_started) return;
     _started = true;
     WidgetsBinding.instance.addObserver(this);
+    SyncCopies.watch();
   }
 
   @override
@@ -33,6 +35,8 @@ class SyncOnResume with WidgetsBindingObserver {
       return;
     }
     await AppDatabase.instance.pullIfExternalChanged();
+    // Syncthing may have dropped a sync-conflict copy meanwhile
+    unawaited(SyncCopies.scan());
   }
 
   static void editorOpened() => AppDatabase.editorsOpen++;

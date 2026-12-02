@@ -10,12 +10,16 @@ class SettingsCategory extends StatelessWidget {
   final IconData icon;
   final Widget page;
 
+  /// Wraps the icon, e.g. with a dot for things to review (3.7.0.76).
+  final Widget Function(Widget icon)? decorateIcon;
+
   const SettingsCategory({
     super.key,
     required this.title,
     this.hint,
     required this.icon,
     required this.page,
+    this.decorateIcon,
   });
 
   @override
@@ -25,7 +29,7 @@ class SettingsCategory extends StatelessWidget {
         title,
       ),
       subtitle: hint != null ? Text(hint!) : null,
-      leading: Icon(icon),
+      leading: decorateIcon?.call(Icon(icon)) ?? Icon(icon),
       trailing: Icon(Icons.chevron_right_rounded,
           color: Theme.of(context).colorScheme.onSurfaceVariant),
       minVerticalPadding: 14,

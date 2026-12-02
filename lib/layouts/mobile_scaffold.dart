@@ -2,6 +2,7 @@
 // SPDX-License-Identifier: GPL-3.0-only
 // Additional terms under GPLv3 section 7 apply; see ADDITIONAL_TERMS.md.
 
+import 'package:daily_you/fork/sync_copies_page.dart';
 import 'package:daily_you/fork/sync_watch.dart';
 import 'dart:io';
 
@@ -267,8 +268,10 @@ class _MobileScaffoldState extends State<MobileScaffold> {
             padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
             child: Row(
               children: [
-                Icon(Icons.settings_rounded,
-                    color: theme.colorScheme.onSurfaceVariant),
+                ReviewDot(
+                  child: Icon(Icons.settings_rounded,
+                      color: theme.colorScheme.onSurfaceVariant),
+                ),
                 const SizedBox(width: 12),
                 Text(
                   l10n.pageSettingsTitle,
@@ -372,7 +375,7 @@ class _MobileScaffoldState extends State<MobileScaffold> {
                 ),
               if (currentIndex == 1) const _GalleryViewToggle(),
               IconButton(
-                icon: const Icon(Icons.settings_rounded),
+                icon: const ReviewDot(child: Icon(Icons.settings_rounded)),
                 onPressed: _navigateToSettings,
               ),
             ],

@@ -203,6 +203,12 @@ class Settings {
   // has shown (3 = never again), and Most used words' List or Cloud
   static const statsTapHintShown = Setting<int>("statsTapHintShown", 0);
   static const statsWordsView = Setting<String>("statsWordsView", "list");
+  // Statistics tag tiles (3.7.0.76): "mostUsed" or "mine", and My tags as
+  // JSON {"tags":[ids],"updated":ms}; mirrored to the sync folder
+  static const statsTagTiles = Setting<String>("statsTagTiles", "mostUsed");
+  static const statsMyTags = Setting<String>("statsMyTags", "");
+  // Sync copies (3.7.0.76): names of copies already reviewed (JSON list)
+  static const syncCopiesReviewed = Setting<String>("syncCopiesReviewed", "");
   static const tagPickerSortMode =
       Setting<String>("tagPickerSortMode", "manual");
   static const requirePassword =
@@ -346,6 +352,9 @@ class Settings {
     statsSubject,
     statsTapHintShown,
     statsWordsView,
+    statsTagTiles,
+    statsMyTags,
+    syncCopiesReviewed,
     tagPickerSortMode,
     requirePassword,
     biometricUnlock,
