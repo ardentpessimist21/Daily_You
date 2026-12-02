@@ -94,6 +94,8 @@ class QuickEntryService {
     DateTime? at,
     String? timeText,
   }) async {
+    // Another device may have changed the journal: load it first (3.7.0.74)
+    await AppDatabase.instance.pullIfExternalChanged();
     final now = at ?? DateTime.now();
     final writing = text.trim();
     final last = target == QuickEntryTarget.lastEntry ? lastEntryToday() : null;

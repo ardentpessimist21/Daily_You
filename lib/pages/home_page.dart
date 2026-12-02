@@ -2,6 +2,7 @@
 // SPDX-License-Identifier: GPL-3.0-only
 // Additional terms under GPLv3 section 7 apply; see ADDITIONAL_TERMS.md.
 
+import 'package:daily_you/fork/sync_watch.dart';
 import 'dart:async';
 import 'dart:io';
 
@@ -58,6 +59,7 @@ class _HomePageState extends State<HomePage>
     _checkForNotificationLaunch();
     _listenForShares();
     QuickEntryHost.instance.start(onOpen: _openFromQuickEntry);
+    SyncOnResume.instance.start();
     // Update P: name and birthday on a new journal
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (mounted) ProfileSetupPage.showIfPending(context);

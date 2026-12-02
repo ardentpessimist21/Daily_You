@@ -2,6 +2,7 @@
 // SPDX-License-Identifier: GPL-3.0-only
 // Additional terms under GPLv3 section 7 apply; see ADDITIONAL_TERMS.md.
 
+import 'package:daily_you/fork/sync_watch.dart';
 import 'dart:async';
 import 'dart:io';
 
@@ -240,6 +241,7 @@ class _AddEditEntryPageState extends State<AddEditEntryPage>
   void initState() {
     super.initState();
     WidgetsBinding.instance.addObserver(this);
+    SyncOnResume.editorOpened();
     _currentAttachments = List.empty(growable: true);
     for (var attachment in widget.attachments) {
       _currentAttachments.add(attachment.copy());
@@ -254,6 +256,7 @@ class _AddEditEntryPageState extends State<AddEditEntryPage>
     }
     if (Places.addToEditor == _addPlace) Places.addToEditor = null;
     WidgetsBinding.instance.removeObserver(this);
+    SyncOnResume.editorClosed();
     _scrollController.dispose();
     _focusNode.dispose();
     _textEditingController.dispose();

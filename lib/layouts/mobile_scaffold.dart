@@ -2,6 +2,7 @@
 // SPDX-License-Identifier: GPL-3.0-only
 // Additional terms under GPLv3 section 7 apply; see ADDITIONAL_TERMS.md.
 
+import 'package:daily_you/fork/sync_watch.dart';
 import 'dart:io';
 
 import 'package:daily_you/widgets/vertical_calendar.dart';
@@ -354,78 +355,81 @@ class _MobileScaffoldState extends State<MobileScaffold> {
     final theme = Theme.of(context);
     return NotificationListener<ScrollNotification>(
       onNotification: _handleMobileScrollNotification,
-      child: Scaffold(
-        backgroundColor: theme.scaffoldBackgroundColor,
-        appBar: AppBar(
-          title: _pageTitle(pageTitles),
-          elevation: _isScrolled[currentIndex] ? 1 : 0,
-          scrolledUnderElevation: 1,
-          actions: [
-            if (currentIndex == 0) const FlashbackIconButton(),
-            if (_shouldShowNotificationButton(configProvider))
+      child: SyncConflictNotice(
+        child: Scaffold(
+          backgroundColor: theme.scaffoldBackgroundColor,
+          appBar: AppBar(
+            title: _pageTitle(pageTitles),
+            bottom: const SyncLoadingLine(),
+            elevation: _isScrolled[currentIndex] ? 1 : 0,
+            scrolledUnderElevation: 1,
+            actions: [
+              if (currentIndex == 0) const FlashbackIconButton(),
+              if (_shouldShowNotificationButton(configProvider))
+                IconButton(
+                  icon: const Icon(Icons.notifications_off_rounded),
+                  onPressed: _showNotificationOnboardingPopup,
+                ),
+              if (currentIndex == 1) const _GalleryViewToggle(),
               IconButton(
-                icon: const Icon(Icons.notifications_off_rounded),
-                onPressed: _showNotificationOnboardingPopup,
+                icon: const Icon(Icons.settings_rounded),
+                onPressed: _navigateToSettings,
               ),
-            if (currentIndex == 1) const _GalleryViewToggle(),
-            IconButton(
-              icon: const Icon(Icons.settings_rounded),
-              onPressed: _navigateToSettings,
-            ),
-          ],
-        ),
-        body: PageView(
-          controller: _pageController,
-          physics: const FastPageViewScrollPhysics(),
-          onPageChanged: (index) {
-            FocusManager.instance.primaryFocus?.unfocus();
-            EasyDebounce.debounce(
-                "page-change",
-                const Duration(milliseconds: 150),
-                () => setState(() {
-                      currentIndex = index;
-                    }));
-          },
-          children: pages,
-        ),
-        bottomNavigationBar: NavigationBar(
-          height: 65,
-          labelBehavior: NavigationDestinationLabelBehavior.onlyShowSelected,
-          elevation: 1,
-          selectedIndex: currentIndex,
-          onDestinationSelected: (index) {
-            // Tapping Home again centres the current month (3.7.0.40)
-            if (index == 0 && currentIndex == 0) {
-              VerticalCalendar.homeTabRetapped.value++;
-            }
-            // Tapping Gallery again goes to the top of the list (3.7.0.59)
-            if (index == 1 && currentIndex == 1) {
-              GalleryPage.tabRetapped.value++;
-            }
-            EasyDebounce.cancel("page-change");
-            setState(() {
-              currentIndex = index;
-            });
-            _pageController.animateToPage(
-              index,
-              duration: const Duration(milliseconds: 250),
-              curve: Curves.easeOut,
-            );
-          },
-          destinations: [
-            NavigationDestination(
-              icon: const Icon(Icons.home_rounded),
-              label: l10n.pageHomeTitle,
-            ),
-            NavigationDestination(
-              icon: const Icon(Icons.photo_library_rounded),
-              label: l10n.pageGalleryTitle,
-            ),
-            NavigationDestination(
-              icon: const Icon(Icons.auto_graph_rounded),
-              label: l10n.pageStatisticsTitle,
-            ),
-          ],
+            ],
+          ),
+          body: PageView(
+            controller: _pageController,
+            physics: const FastPageViewScrollPhysics(),
+            onPageChanged: (index) {
+              FocusManager.instance.primaryFocus?.unfocus();
+              EasyDebounce.debounce(
+                  "page-change",
+                  const Duration(milliseconds: 150),
+                  () => setState(() {
+                        currentIndex = index;
+                      }));
+            },
+            children: pages,
+          ),
+          bottomNavigationBar: NavigationBar(
+            height: 65,
+            labelBehavior: NavigationDestinationLabelBehavior.onlyShowSelected,
+            elevation: 1,
+            selectedIndex: currentIndex,
+            onDestinationSelected: (index) {
+              // Tapping Home again centres the current month (3.7.0.40)
+              if (index == 0 && currentIndex == 0) {
+                VerticalCalendar.homeTabRetapped.value++;
+              }
+              // Tapping Gallery again goes to the top of the list (3.7.0.59)
+              if (index == 1 && currentIndex == 1) {
+                GalleryPage.tabRetapped.value++;
+              }
+              EasyDebounce.cancel("page-change");
+              setState(() {
+                currentIndex = index;
+              });
+              _pageController.animateToPage(
+                index,
+                duration: const Duration(milliseconds: 250),
+                curve: Curves.easeOut,
+              );
+            },
+            destinations: [
+              NavigationDestination(
+                icon: const Icon(Icons.home_rounded),
+                label: l10n.pageHomeTitle,
+              ),
+              NavigationDestination(
+                icon: const Icon(Icons.photo_library_rounded),
+                label: l10n.pageGalleryTitle,
+              ),
+              NavigationDestination(
+                icon: const Icon(Icons.auto_graph_rounded),
+                label: l10n.pageStatisticsTitle,
+              ),
+            ],
+          ),
         ),
       ),
     );

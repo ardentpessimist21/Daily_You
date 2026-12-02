@@ -4,6 +4,9 @@
 
 import 'dart:async';
 
+import 'package:daily_you/database/app_database.dart';
+import 'package:daily_you/fork/sync_watch.dart';
+
 import 'package:daily_you/config_provider.dart';
 import 'package:daily_you/fork/places.dart';
 import 'package:daily_you/fork/quick_entry/quick_entry_service.dart';
@@ -78,13 +81,18 @@ class _QuickEntryPageState extends State<QuickEntryPage> {
   bool get _hasContent =>
       _text.text.trim().isNotEmpty || _attachments.isNotEmpty;
 
-  bool get _canSave => widget.ready && !_saving && _hasContent;
+  bool get _canSave =>
+      widget.ready &&
+      !_saving &&
+      !AppDatabase.instance.pullingExternal.value &&
+      _hasContent;
 
   @override
   void initState() {
     super.initState();
     _text.addListener(() => setState(() {}));
     _tags.addListener(_onTagsChanged);
+    AppDatabase.instance.pullingExternal.addListener(_onPulling);
     QuickEntryPage.channel.setMethodCallHandler((call) async {
       // The sheet was opened again while already showing, e.g. from a
       // second selection: add that text.
@@ -102,10 +110,22 @@ class _QuickEntryPageState extends State<QuickEntryPage> {
     _text.dispose();
     _focus.dispose();
     _tags.removeListener(_onTagsChanged);
+    AppDatabase.instance.pullingExternal.removeListener(_onPulling);
     super.dispose();
   }
 
   void _onTagsChanged() => setState(() {});
+
+  /// A newer journal from the other device is loading or just loaded
+  /// (3.7.0.74): Save waits, then "Last entry" points at the right one.
+  void _onPulling() {
+    if (!mounted) return;
+    setState(() {
+      if (!AppDatabase.instance.pullingExternal.value && widget.ready) {
+        _lastEntry = QuickEntryService.lastEntryToday();
+      }
+    });
+  }
 
   Future<void> _load() async {
     final target = await QuickEntryService.rememberedTarget();
@@ -121,6 +141,8 @@ class _QuickEntryPageState extends State<QuickEntryPage> {
     });
     _applyLaunch(launch);
     _resetMood();
+    // Look for the other device's changes while the note is being written
+    if (widget.ready) unawaited(AppDatabase.instance.pullIfExternalChanged());
   }
 
   void _applyLaunch(Object? launch) {
@@ -750,61 +772,69 @@ class _QuickEntryPageState extends State<QuickEntryPage> {
       color: cs.surfaceContainerLow,
       borderRadius: const BorderRadius.vertical(top: Radius.circular(28)),
       clipBehavior: Clip.antiAlias,
-      child: Padding(
-        padding: EdgeInsets.fromLTRB(20, 10, 20, bottomInset),
-        child: !_loaded
-            ? const SizedBox(
-                height: 160, child: Center(child: CircularProgressIndicator()))
-            : !widget.ready
-                ? _notReady(context)
-                : Column(
-                    mainAxisSize: compact ? MainAxisSize.max : MainAxisSize.min,
-                    crossAxisAlignment: CrossAxisAlignment.stretch,
-                    children: [
-                      _handle(cs),
-                      const SizedBox(height: 8),
-                      compact ? _compactHeader(context) : _header(context),
-                      if (!compact) ...[
-                        const SizedBox(height: 12),
-                        _label(context, _moodLabel()),
-                        const SizedBox(height: 4),
-                        EntryMoodPicker(
-                          moodValue: _mood,
-                          onChangedMood: _pickMood,
-                        ),
-                      ],
-                      const SizedBox(height: 12),
-                      if (compact)
-                        Expanded(child: _textField(context, expand: true))
-                      else
-                        SizedBox(height: 150, child: _textField(context)),
-                      if (!compact) ...[
-                        if (_toLast) ...[
-                          const SizedBox(height: 6),
-                          Text(
-                            'Added at the end of the ${_timeText(_lastEntry!.timeCreate)} entry, under a "${_timeText(DateTime.now())}" line',
-                            style: theme.textTheme.bodySmall
-                                ?.copyWith(color: cs.onSurfaceVariant),
-                          ),
-                        ],
-                        const SizedBox(height: 12),
-                        _chipsRow(context),
-                        const SizedBox(height: 16),
-                        _label(context, 'Save to'),
-                        const SizedBox(height: 8),
-                        _saveToSwitch(context),
-                        const SizedBox(height: 12),
-                        _actionsRow(context),
-                      ] else ...[
-                        if (_moodOpen) ...[
+      child: Stack(
+        fit: StackFit.passthrough,
+        children: [
+          Padding(
+            padding: EdgeInsets.fromLTRB(20, 10, 20, bottomInset),
+            child: !_loaded
+                ? const SizedBox(
+                    height: 160,
+                    child: Center(child: CircularProgressIndicator()))
+                : !widget.ready
+                    ? _notReady(context)
+                    : Column(
+                        mainAxisSize:
+                            compact ? MainAxisSize.max : MainAxisSize.min,
+                        crossAxisAlignment: CrossAxisAlignment.stretch,
+                        children: [
+                          _handle(cs),
                           const SizedBox(height: 8),
-                          _moodPopup(context),
+                          compact ? _compactHeader(context) : _header(context),
+                          if (!compact) ...[
+                            const SizedBox(height: 12),
+                            _label(context, _moodLabel()),
+                            const SizedBox(height: 4),
+                            EntryMoodPicker(
+                              moodValue: _mood,
+                              onChangedMood: _pickMood,
+                            ),
+                          ],
+                          const SizedBox(height: 12),
+                          if (compact)
+                            Expanded(child: _textField(context, expand: true))
+                          else
+                            SizedBox(height: 150, child: _textField(context)),
+                          if (!compact) ...[
+                            if (_toLast) ...[
+                              const SizedBox(height: 6),
+                              Text(
+                                'Added at the end of the ${_timeText(_lastEntry!.timeCreate)} entry, under a "${_timeText(DateTime.now())}" line',
+                                style: theme.textTheme.bodySmall
+                                    ?.copyWith(color: cs.onSurfaceVariant),
+                              ),
+                            ],
+                            const SizedBox(height: 12),
+                            _chipsRow(context),
+                            const SizedBox(height: 16),
+                            _label(context, 'Save to'),
+                            const SizedBox(height: 8),
+                            _saveToSwitch(context),
+                            const SizedBox(height: 12),
+                            _actionsRow(context),
+                          ] else ...[
+                            if (_moodOpen) ...[
+                              const SizedBox(height: 8),
+                              _moodPopup(context),
+                            ],
+                            const SizedBox(height: 8),
+                            _compactBar(context),
+                          ],
                         ],
-                        const SizedBox(height: 8),
-                        _compactBar(context),
-                      ],
-                    ],
-                  ),
+                      ),
+          ),
+          const Positioned(top: 0, left: 0, right: 0, child: SyncLoadingLine()),
+        ],
       ),
     );
   }

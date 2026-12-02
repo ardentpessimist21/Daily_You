@@ -3,6 +3,7 @@
 // Additional terms under GPLv3 section 7 apply; see ADDITIONAL_TERMS.md.
 
 import 'package:daily_you/config_provider.dart';
+import 'dart:convert';
 import 'dart:io';
 
 import 'package:daily_you/database/attachment_storage.dart';
@@ -61,6 +62,26 @@ class AppDatabase {
   bool migrationFailed = false;
 
   bool databaseReplacedThisSession = false;
+
+  // Sync with another device (3.7.0.74). The app remembers the sync-folder
+  // journal's modified time as of its last read or write (in a small file,
+  // so the quick entry engine shares it). A different time means another
+  // device changed it.
+  static const _seenName = '$databaseFileName.external_seen';
+
+  /// True while a newer journal from the sync folder is being loaded.
+  final ValueNotifier<bool> pullingExternal = ValueNotifier(false);
+
+  /// Goes up each time a clash with another device was saved as a backup
+  /// copy in the sync folder.
+  final ValueNotifier<int> conflictBackups = ValueNotifier(0);
+
+  /// Editors open right now. While one is open, a clash keeps this
+  /// device's journal and backs up the other one instead of reloading.
+  static int editorsOpen = 0;
+
+  bool _pendingLocalWrite = false;
+  Future<bool>? _pullInFlight;
 
   static Database? _database;
   Database? get database => _database;
@@ -232,6 +253,116 @@ class AppDatabase {
     return false;
   }
 
+  Future<DateTime?> _readSeen() async {
+    try {
+      final bytes = await internalStore.read(_seenName);
+      if (bytes == null) return null;
+      final ms = int.tryParse(utf8.decode(bytes).trim());
+      return ms == null ? null : DateTime.fromMillisecondsSinceEpoch(ms);
+    } catch (_) {
+      return null;
+    }
+  }
+
+  Future<void> _markSeen(FileStore externalLocation) async {
+    try {
+      final time = await externalLocation.modifiedTime(databaseFileName);
+      if (time == null) return;
+      await internalStore.write(
+          _seenName, utf8.encode('${time.millisecondsSinceEpoch}'));
+    } catch (error, stackTrace) {
+      _logger.warning('Could not remember the sync time', error, stackTrace);
+    }
+  }
+
+  /// Whether another device changed the sync-folder journal since this
+  /// device last read or wrote it.
+  Future<bool> _externalChanged(FileStore externalLocation) async {
+    final time = await externalLocation.modifiedTime(databaseFileName);
+    if (time == null) return false;
+    final seen = await _readSeen();
+    if (seen == null) return _isExternalDatabaseNewer(externalLocation);
+    return time.millisecondsSinceEpoch != seen.millisecondsSinceEpoch;
+  }
+
+  String _conflictName() {
+    final now = DateTime.now();
+    String two(int n) => n.toString().padLeft(2, '0');
+    return 'daily_you.conflict-${now.year}${two(now.month)}${two(now.day)}'
+        '-${two(now.hour)}${two(now.minute)}${two(now.second)}.db';
+  }
+
+  /// Saves this device's journal next to the other one, as a backup copy.
+  Future<void> _backUpLocal(FileStore externalLocation) async {
+    final exportName =
+        "$databaseFileName.conflict_${DateTime.now().millisecondsSinceEpoch}";
+    final exportPath = join(dirname(_internalPath!), exportName);
+    try {
+      if (!await exportSnapshotTo(exportPath)) return;
+      final bytes = await internalStore.read(exportName);
+      if (bytes == null) return;
+      if (await externalLocation.write(_conflictName(), bytes)) {
+        conflictBackups.value++;
+      }
+    } finally {
+      await internalStore.delete(exportName);
+    }
+  }
+
+  /// Saves the other device's journal as a backup copy.
+  Future<void> _backUpExternal(FileStore externalLocation) async {
+    final bytes = await externalLocation.read(databaseFileName);
+    if (bytes == null) return;
+    if (await externalLocation.write(_conflictName(), bytes)) {
+      conflictBackups.value++;
+    }
+  }
+
+  /// Replaces this device's journal with the sync folder's.
+  Future<bool> _loadExternal(FileStore externalLocation) async {
+    pullingExternal.value = true;
+    try {
+      await close();
+      var loaded = false;
+      try {
+        loaded = await _syncWithExternalDatabase(forceOverwrite: true);
+      } finally {
+        await open();
+      }
+      if (loaded) databaseReplacedThisSession = true;
+      return loaded;
+    } finally {
+      pullingExternal.value = false;
+    }
+  }
+
+  /// Loads the sync folder's journal when another device changed it. Run
+  /// when the app comes back and before a quick entry saves.
+  Future<bool> pullIfExternalChanged() =>
+      _pullInFlight ??= _pull().whenComplete(() => _pullInFlight = null);
+
+  Future<bool> _pull() async {
+    if (!usingExternalLocation() || _database == null) return false;
+    final externalLocation = externalStore;
+    if (externalLocation == null) return false;
+    try {
+      if (!await externalLocation.isAvailable()) return false;
+      if (!await externalLocation.exists(databaseFileName)) return false;
+      if (!await _externalChanged(externalLocation)) return false;
+      if (_pendingLocalWrite) {
+        // Changed here too and not written yet: keep this device's copy
+        EasyDebounce.cancel("update-remote-database");
+        _pendingLocalWrite = false;
+        await _backUpLocal(externalLocation);
+      }
+      return await _loadExternal(externalLocation);
+    } catch (error, stackTrace) {
+      _logger.warning(
+          'Loading the newer synced journal failed', error, stackTrace);
+      return false;
+    }
+  }
+
   bool usingExternalLocation() =>
       ExternalSyncSettings.load().location(SyncItem.logs) != null;
 
@@ -279,6 +410,7 @@ class AppDatabase {
   Future<void> updateExternalDatabase() async {
     if (!usingExternalLocation()) return;
 
+    _pendingLocalWrite = true;
     EasyDebounce.debounce(
         "update-remote-database", Duration(seconds: 1), _writeExternalDatabase);
   }
@@ -294,6 +426,25 @@ class AppDatabase {
   Future<void> _writeExternalDatabase() async {
     final externalLocation = externalStore;
     if (externalLocation == null) return;
+    _pendingLocalWrite = false;
+
+    // Overwrite guard: never write over a journal another device changed
+    // since this one last saw it.
+    try {
+      if (await externalLocation.exists(databaseFileName) &&
+          await _externalChanged(externalLocation)) {
+        if (editorsOpen > 0) {
+          // Mid-edit: keep writing this device's journal, back up theirs
+          await _backUpExternal(externalLocation);
+        } else {
+          await _backUpLocal(externalLocation);
+          await _loadExternal(externalLocation);
+          return;
+        }
+      }
+    } catch (error, stackTrace) {
+      _logger.warning('Sync clash check failed', error, stackTrace);
+    }
 
     final exportName =
         "$databaseFileName.export_${DateTime.now().millisecondsSinceEpoch}";
@@ -306,7 +457,9 @@ class AppDatabase {
         final bytes = await internalStore.read(exportName);
         if (bytes == null) return false;
 
-        return await externalLocation.write(databaseFileName, bytes);
+        final written = await externalLocation.write(databaseFileName, bytes);
+        if (written) await _markSeen(externalLocation);
+        return written;
       } finally {
         await internalStore.delete(exportName);
       }
@@ -322,11 +475,14 @@ class AppDatabase {
       final bytes = await internalStore.read(databaseFileName);
       if (bytes == null) return false;
 
-      return externalSyncHealth.record("external database write",
+      final written = await externalSyncHealth.record(
+          "external database write",
           () => externalLocation.write(databaseFileName, bytes));
+      if (written) await _markSeen(externalLocation);
+      return written;
     }
 
-    if (forceOverwrite || await _isExternalDatabaseNewer(externalLocation)) {
+    if (forceOverwrite || await _externalChanged(externalLocation)) {
       // Overwrite internal DB
       final externalBytes = await externalLocation.read(databaseFileName);
       if (externalBytes == null) return false;
@@ -342,7 +498,10 @@ class AppDatabase {
         if (accepted) {
           final replaced =
               await internalStore.rename(temporaryName, databaseFileName);
-          if (replaced) databaseReplacedThisSession = true;
+          if (replaced) {
+            databaseReplacedThisSession = true;
+            await _markSeen(externalLocation);
+          }
           return replaced;
         }
         return false;
@@ -350,6 +509,7 @@ class AppDatabase {
         if (!accepted) await internalStore.delete(temporaryName);
       }
     }
+    await _markSeen(externalLocation);
     return true;
   }
 
