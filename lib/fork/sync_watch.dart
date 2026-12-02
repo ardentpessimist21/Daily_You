@@ -5,7 +5,7 @@
 import 'dart:async';
 
 import 'package:daily_you/database/app_database.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 /// Picks up a journal another device changed (3.7.0.74): checks the sync
 /// folder whenever the app comes back, and once an open editor closes.
