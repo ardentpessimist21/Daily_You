@@ -35,7 +35,7 @@ jobs:
 
       # Named after the APK it matches: the newest APK built from this
       # commit or one before it, plus the Windows build number kept in
-      # windows/WINDOWS_BUILD, e.g. "3.7.0.74 (Windows 1)". Windows only
+      # windows/WINDOWS_BUILD, e.g. "3.7.0.74 (Windows 1.1)". Windows only
       # takes three-part version names, so the file version is
       # 3.7.0 + build 74 and About shows the full label.
       - name: Work out version
@@ -55,7 +55,7 @@ jobs:
             apk=${{ github.run_number }}
             echo "::warning::No APK build found in recent history; numbered from the Windows run instead."
           fi
-          win=$(tr -dc '0-9' < windows/WINDOWS_BUILD 2>/dev/null || true)
+          win=$(tr -dc '0-9.' < windows/WINDOWS_BUILD 2>/dev/null || true)
           win=${win:-1}
           echo "base=$base" >> "$GITHUB_OUTPUT"
           echo "apk=$apk" >> "$GITHUB_OUTPUT"
