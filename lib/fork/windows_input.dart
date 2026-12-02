@@ -69,9 +69,6 @@ class WinAppKeys extends StatelessWidget {
       bindings: {
         const SingleActivator(LogicalKeyboardKey.escape): back,
         const SingleActivator(LogicalKeyboardKey.arrowLeft, alt: true): back,
-        const SingleActivator(LogicalKeyboardKey.backspace): () {
-          if (!_typing) back();
-        },
         const SingleActivator(LogicalKeyboardKey.digit1, control: true): () =>
             _atRootDo(() => WinHooks.showTab?.call(0)),
         const SingleActivator(LogicalKeyboardKey.digit2, control: true): () =>
@@ -87,9 +84,53 @@ class WinAppKeys extends StatelessWidget {
                   (_) => WinHooks.focusGallerySearch?.call());
             }),
       },
-      child: child,
+      // Backspace goes back only when nothing is being typed; while typing
+      // it passes through to the text box (Windows 2 fix)
+      child: Shortcuts(
+        shortcuts: const {
+          SingleActivator(LogicalKeyboardKey.backspace): _BackIntent(),
+        },
+        child: Actions(
+          actions: {_BackIntent: _BackAction()},
+          child: child,
+        ),
+      ),
     );
   }
+}
+
+class _BackIntent extends Intent {
+  const _BackIntent();
+}
+
+class _BackAction extends Action<_BackIntent> {
+  // Disabled while typing: the key then goes on to the text box
+  @override
+  bool isEnabled(_BackIntent intent) => !WinAppKeys._typing;
+
+  @override
+  Object? invoke(_BackIntent intent) {
+    WinAppKeys.back();
+    return null;
+  }
+}
+
+/// On Windows, an error shows as text instead of a blank page, so a
+/// screenshot says what went wrong.
+void installWindowsErrorView() {
+  if (!WinShell.isWindows) return;
+  ErrorWidget.builder = (details) => Material(
+        color: const Color(0xFF2B0F12),
+        child: SingleChildScrollView(
+          padding: const EdgeInsets.all(12),
+          child: Text(
+            'Something went wrong here (please screenshot this):\n\n'
+            '${details.exceptionAsString()}\n\n'
+            '${details.stack.toString().split('\n').take(8).join('\n')}',
+            style: const TextStyle(color: Color(0xFFFFDAD6), fontSize: 11),
+          ),
+        ),
+      );
 }
 
 /// The editor's shortcuts: formatting runs the same actions as the
@@ -211,9 +252,7 @@ class _WinPageKeysState extends State<WinPageKeys> {
             child: IgnorePointer(
               ignoring: !visible,
               child: IconButton(
-                tooltip: left
-                    ? MaterialLocalizations.of(context).previousPageTooltip
-                    : MaterialLocalizations.of(context).nextPageTooltip,
+                tooltip: left ? 'Previous' : 'Next',
                 style: IconButton.styleFrom(
                   backgroundColor:
                       cs.surfaceContainerHighest.withValues(alpha: 0.9),

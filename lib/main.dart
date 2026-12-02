@@ -362,6 +362,7 @@ void main() async {
 
   // Windows: the phone-shaped window with no title bar (3.7.0.74 Windows 1)
   await WinShell.init();
+  installWindowsErrorView();
 
   // Create the config file if it doesn't exist
   await ConfigProvider.instance.init();

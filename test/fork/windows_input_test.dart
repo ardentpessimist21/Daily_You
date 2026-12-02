@@ -132,6 +132,35 @@ void main() {
         findsOneWidget);
   });
 
+  testWidgets('Backspace deletes while typing, goes back otherwise',
+      (tester) async {
+    WinShell.debugOverride = true;
+    final text = TextEditingController(text: 'abc');
+    await tester.pumpWidget(MaterialApp(
+      navigatorKey: WinHooks.navigatorKey,
+      builder: (context, child) => WinAppKeys(child: child!),
+      home: const Scaffold(body: Text('home')),
+    ));
+    WinHooks.navigatorKey.currentState!.push(MaterialPageRoute(
+        builder: (_) => Scaffold(body: TextField(controller: text))));
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.byType(TextField));
+    await tester.pump();
+    text.selection = const TextSelection.collapsed(offset: 3);
+    await tester.sendKeyEvent(LogicalKeyboardKey.backspace);
+    await tester.pump();
+    expect(text.text, 'ab');
+    expect(find.byType(TextField), findsOneWidget);
+
+    FocusManager.instance.primaryFocus?.unfocus();
+    await tester.pump();
+    await tester.sendKeyEvent(LogicalKeyboardKey.backspace);
+    await tester.pumpAndSettle();
+    expect(find.byType(TextField), findsNothing);
+    expect(find.text('home'), findsOneWidget);
+  });
+
   testWidgets('the shortcuts page lists the shortcuts', (tester) async {
     await tester.pumpWidget(const MaterialApp(home: KeyboardShortcutsPage()));
     expect(find.text('Bold'), findsOneWidget);
