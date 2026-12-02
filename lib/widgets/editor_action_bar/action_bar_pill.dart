@@ -2,6 +2,7 @@
 // SPDX-License-Identifier: GPL-3.0-only
 // Additional terms under GPLv3 section 7 apply; see ADDITIONAL_TERMS.md.
 
+import 'package:daily_you/fork/windows_shell.dart';
 import 'dart:ui' show lerpDouble;
 
 import 'package:daily_you/widgets/editor_action_bar/dock_metrics.dart';
@@ -141,6 +142,10 @@ class ToolbarIconButton extends StatelessWidget {
   /// Lit up: the cursor is inside this button's formatting
   final bool selected;
 
+  /// Windows: hover names the click and right-click actions
+  final String? label;
+  final String? longPressLabel;
+
   const ToolbarIconButton({
     super.key,
     required this.size,
@@ -149,10 +154,34 @@ class ToolbarIconButton extends StatelessWidget {
     this.onLongPress,
     this.hasAlternative = false,
     this.selected = false,
+    this.label,
+    this.longPressLabel,
   });
+
+  String? get _hoverText {
+    if (label == null) return longPressLabel;
+    if (longPressLabel == null) return label;
+    return 'Click: $label · Right-click: $longPressLabel';
+  }
 
   @override
   Widget build(BuildContext context) {
+    final button = _build(context);
+    if (!WinShell.isWindows) return button;
+    // Right-click runs the hold action, as a long-press does on the phone
+    final withRightClick = onLongPress == null
+        ? button
+        : GestureDetector(onSecondaryTap: onLongPress, child: button);
+    final text = _hoverText;
+    return text == null
+        ? withRightClick
+        : Tooltip(
+            message: text,
+            waitDuration: const Duration(milliseconds: 500),
+            child: withRightClick);
+  }
+
+  Widget _build(BuildContext context) {
     final colorScheme = Theme.of(context).colorScheme;
     final button = IconButton(
       padding: EdgeInsets.zero,

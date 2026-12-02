@@ -475,8 +475,7 @@ class AppDatabase {
       final bytes = await internalStore.read(databaseFileName);
       if (bytes == null) return false;
 
-      final written = await externalSyncHealth.record(
-          "external database write",
+      final written = await externalSyncHealth.record("external database write",
           () => externalLocation.write(databaseFileName, bytes));
       if (written) await _markSeen(externalLocation);
       return written;

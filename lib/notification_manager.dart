@@ -126,6 +126,8 @@ class NotificationManager {
   }
 
   Future<void> dismissOnThisDayNotification() async {
+    // Only Android has the notification (the Windows app never sets it up)
+    if (!Platform.isAndroid) return;
     var activeNotifications = await NotificationManager.instance.notifications
         .getActiveNotifications();
     for (var notif in activeNotifications) {

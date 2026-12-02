@@ -2,6 +2,7 @@
 // SPDX-License-Identifier: GPL-3.0-only
 // Additional terms under GPLv3 section 7 apply; see ADDITIONAL_TERMS.md.
 
+import 'package:daily_you/fork/windows_input.dart';
 import 'dart:ui' show PlatformDispatcher;
 
 import 'package:daily_you/config_provider.dart';
@@ -634,23 +635,30 @@ class _JumpPickerDialogState extends State<JumpPickerDialog> {
         _buildYearRow(context),
         if (widget.allowRange) _buildRangeRow(context),
         if (_showMonthTip && _range)
-          _tip(context, AppLocalizations.of(context)!.filterMonthLongPressTip),
+          _tip(
+              context,
+              winMouseText(
+                  AppLocalizations.of(context)!.filterMonthLongPressTip)),
         const SizedBox(height: 8),
         LayoutBuilder(builder: (context, constraints) {
           final tileWidth = (constraints.maxWidth - _gap * 2) / 3;
           final height = tileWidth / _tileAspect * 4 + _gap * 3;
           return SizedBox(
             height: height,
-            child: PageView.builder(
-              key: const ValueKey('jump-months'),
+            child: WinPageKeys(
               controller: _pages,
-              // A small bounce at the first and last year
-              physics: const BouncingScrollPhysics(),
-              itemCount: count,
-              onPageChanged: (page) =>
-                  setState(() => _year = widget.firstYear + page),
-              itemBuilder: (context, page) =>
-                  _buildMonthGrid(context, widget.firstYear + page),
+              wheel: true,
+              child: PageView.builder(
+                key: const ValueKey('jump-months'),
+                controller: _pages,
+                // A small bounce at the first and last year
+                physics: const BouncingScrollPhysics(),
+                itemCount: count,
+                onPageChanged: (page) =>
+                    setState(() => _year = widget.firstYear + page),
+                itemBuilder: (context, page) =>
+                    _buildMonthGrid(context, widget.firstYear + page),
+              ),
             ),
           );
         }),
@@ -854,7 +862,10 @@ class _JumpPickerDialogState extends State<JumpPickerDialog> {
     if (!_showYearTip) return grid;
     return Column(
       mainAxisSize: MainAxisSize.min,
-      children: [_tip(context, l10n.filterYearLongPressTip), grid],
+      children: [
+        _tip(context, winMouseText(l10n.filterYearLongPressTip)),
+        grid
+      ],
     );
   }
 
@@ -1119,6 +1130,8 @@ class _JumpPickerDialogState extends State<JumpPickerDialog> {
         borderRadius: BorderRadius.circular(14),
         onTap: enabled ? onTap : null,
         onLongPress: enabled ? onLongPress : null,
+        // Windows: right-click does what long-press does
+        onSecondaryTap: enabled ? onLongPress : null,
         child: Semantics(
           button: enabled,
           label: semantics,

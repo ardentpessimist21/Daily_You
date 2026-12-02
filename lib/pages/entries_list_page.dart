@@ -2,6 +2,7 @@
 // SPDX-License-Identifier: GPL-3.0-only
 // Additional terms under GPLv3 section 7 apply; see ADDITIONAL_TERMS.md.
 
+import 'package:daily_you/fork/windows_input.dart';
 import 'package:daily_you/fork/formatted_copy.dart';
 import 'package:daily_you/fork/locations.dart';
 import 'package:daily_you/layouts/fast_page_view_scroll_physics.dart';
@@ -111,29 +112,34 @@ class _EntriesListPageState extends State<EntriesListPage> {
     }
 
     // SelectionArea for entry text sits above the page so it loses to swipe gestures.
-    return SelectionArea(
-      onSelectionChanged: (content) => _selectedText = content?.plainText,
-      contextMenuBuilder: (context, region) => FormattedCopy.contextMenu(
-        context,
-        region,
-        selectedText: () => _selectedText,
-        body: () => _shownBody(entries),
+    // Windows: ← / → and hover buttons page through entries.
+    return WinPageKeys(
+      controller: _pageController,
+      reverse: widget.newestFirst,
+      child: SelectionArea(
+        onSelectionChanged: (content) => _selectedText = content?.plainText,
+        contextMenuBuilder: (context, region) => FormattedCopy.contextMenu(
+          context,
+          region,
+          selectedText: () => _selectedText,
+          body: () => _shownBody(entries),
+        ),
+        child: PageView.builder(
+            hitTestBehavior: HitTestBehavior.translucent,
+            controller: _pageController,
+            physics: FastPageViewScrollPhysics(),
+            reverse: widget.newestFirst,
+            itemCount: entries.length,
+            onPageChanged: null,
+            itemBuilder: (context, index) {
+              return EntryViewPage(
+                entryId: entries[index].id!,
+                searchQuery: widget.searchQuery,
+                // The list is fixed, so the edited entry stays where it is
+                onEntryEdited: (_) {},
+              );
+            }),
       ),
-      child: PageView.builder(
-          hitTestBehavior: HitTestBehavior.translucent,
-          controller: _pageController,
-          physics: FastPageViewScrollPhysics(),
-          reverse: widget.newestFirst,
-          itemCount: entries.length,
-          onPageChanged: null,
-          itemBuilder: (context, index) {
-            return EntryViewPage(
-              entryId: entries[index].id!,
-              searchQuery: widget.searchQuery,
-              // The list is fixed, so the edited entry stays where it is
-              onEntryEdited: (_) {},
-            );
-          }),
     );
   }
 }

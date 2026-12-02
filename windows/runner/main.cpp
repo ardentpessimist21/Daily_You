@@ -26,7 +26,8 @@ int APIENTRY wWinMain(_In_ HINSTANCE instance, _In_opt_ HINSTANCE prev,
 
   FlutterWindow window(project);
   Win32Window::Point origin(10, 10);
-  Win32Window::Size size(1280, 720);
+  // Phone-shaped, 20:9; the app fits it to the screen as it starts
+  Win32Window::Size size(412, 916);
   if (!window.Create(L"daily_you", origin, size)) {
     return EXIT_FAILURE;
   }

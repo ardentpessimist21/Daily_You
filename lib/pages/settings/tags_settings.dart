@@ -728,6 +728,7 @@ class _TagsSettingsState extends State<TagsSettings> {
             ? () => _toggleSelected(tag)
             : () => _showEditTagDialog(context, tag),
         onLongPress: () => _toggleSelected(tag),
+        onSecondaryTap: () => _toggleSelected(tag),
         child: Padding(
           // Indented under their category's card
           padding:

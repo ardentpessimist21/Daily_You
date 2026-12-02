@@ -732,6 +732,9 @@ class EditorButtons {
                 onPressed: () => tap(button, context, controller,
                     entryDate: entryDate?.call()),
                 longPressLabel: holdLabel(l10n, button),
+                label: button == EditorButton.place
+                    ? label(l10n, button)
+                    : actionLabel(l10n, tapAction(button)),
                 onLongPress: holdLabel(l10n, button) == null
                     ? null
                     : () => hold(button, context, controller,
@@ -739,6 +742,7 @@ class EditorButtons {
               ),
             ToolbarItem(custom: final custom?) => ToolbarAction(
                 icon: CustomButtonIcon(custom),
+                label: custom.name,
                 onPressed: () => insertCustom(controller, custom),
               ),
             _ => throw StateError('Empty toolbar slot'),

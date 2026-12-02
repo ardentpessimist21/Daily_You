@@ -2,6 +2,7 @@
 // SPDX-License-Identifier: GPL-3.0-only
 // Additional terms under GPLv3 section 7 apply; see ADDITIONAL_TERMS.md.
 
+import 'package:daily_you/fork/windows_input.dart';
 import 'package:daily_you/fork/locations.dart';
 import 'package:daily_you/config_provider.dart';
 import 'package:daily_you/flashback_manager.dart';
@@ -123,7 +124,8 @@ class FlashbackChipsRow extends StatelessWidget {
     final colorScheme = Theme.of(context).colorScheme;
     return SizedBox(
       height: 44,
-      child: ListView.separated(
+      child: WinSideways(
+          child: ListView.separated(
         scrollDirection: Axis.horizontal,
         padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 4),
         itemCount: flashbacks.length,
@@ -147,7 +149,7 @@ class FlashbackChipsRow extends StatelessWidget {
             onPressed: () => openFlashback(context, flashback),
           );
         },
-      ),
+      )),
     );
   }
 }

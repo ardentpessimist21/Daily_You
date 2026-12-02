@@ -2,6 +2,7 @@
 // SPDX-License-Identifier: GPL-3.0-only
 // Additional terms under GPLv3 section 7 apply; see ADDITIONAL_TERMS.md.
 
+import 'package:daily_you/fork/windows_shell.dart';
 import 'dart:async';
 
 import 'package:daily_you/widgets/editor_action_bar.dart';
@@ -77,11 +78,14 @@ class _EditorActionBarOverlayState extends State<EditorActionBarOverlay>
       // The keyboard may already be up
       _started = true;
       _liveInset = _bodyInset = inset;
-      _docked = inset > 0;
+      _docked = _dockedNow(inset > 0);
       _dockController.value = _bodyDock.value = _docked ? 1.0 : 0.0;
       _session = EditorKeyboardSession(
           focusNode: widget.actionBar.focusNode, initialInset: inset);
       _session.addListener(_syncDocked);
+      if (WinShell.isWindows) {
+        widget.actionBar.focusNode.addListener(_syncDocked);
+      }
       return;
     }
     _noteInset(inset);
@@ -139,7 +143,12 @@ class _EditorActionBarOverlayState extends State<EditorActionBarOverlay>
     );
   }
 
-  void _syncDocked() => _setDocked(_session.isUp);
+  /// Windows has no on-screen keyboard: the bar docks (the look it has
+  /// above the phone's keyboard) while the editor has focus.
+  bool _dockedNow(bool keyboardUp) =>
+      WinShell.isWindows ? widget.actionBar.focusNode.hasFocus : keyboardUp;
+
+  void _syncDocked() => _setDocked(_dockedNow(_session.isUp));
 
   void _setDocked(bool docked) {
     if (docked == _docked) return;
@@ -156,6 +165,10 @@ class _EditorActionBarOverlayState extends State<EditorActionBarOverlay>
   void didUpdateWidget(covariant EditorActionBarOverlay oldWidget) {
     super.didUpdateWidget(oldWidget);
     if (oldWidget.actionBar.focusNode != widget.actionBar.focusNode) {
+      if (WinShell.isWindows) {
+        oldWidget.actionBar.focusNode.removeListener(_syncDocked);
+        widget.actionBar.focusNode.addListener(_syncDocked);
+      }
       _session.removeListener(_syncDocked);
       _session.dispose();
       _session = EditorKeyboardSession(
@@ -168,6 +181,9 @@ class _EditorActionBarOverlayState extends State<EditorActionBarOverlay>
   @override
   void dispose() {
     _settleTimer?.cancel();
+    if (WinShell.isWindows) {
+      widget.actionBar.focusNode.removeListener(_syncDocked);
+    }
     _session.removeListener(_syncDocked);
     _session.dispose();
     _dockController.dispose();

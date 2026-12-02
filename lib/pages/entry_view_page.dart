@@ -2,6 +2,7 @@
 // SPDX-License-Identifier: GPL-3.0-only
 // Additional terms under GPLv3 section 7 apply; see ADDITIONAL_TERMS.md.
 
+import 'package:daily_you/fork/windows_input.dart';
 import 'package:daily_you/fork/locations.dart';
 import 'dart:io';
 
@@ -414,27 +415,29 @@ class _EntryViewPageState extends State<EntryViewPage> {
 
         return SizedBox(
           height: tileSize,
-          child: ListView.builder(
-              scrollDirection: Axis.horizontal,
-              itemCount: attachments.length,
-              itemBuilder: (context, index) {
-                return GestureDetector(
-                  child: Center(
-                    child: SizedBox(
-                      height: tileSize,
-                      width: tileSize,
-                      child: Card.filled(
-                          clipBehavior: Clip.antiAlias,
-                          child: AttachmentTileBackground(
-                              attachment: attachments[index])),
-                    ),
-                  ),
-                  onTap: () async {
-                    await Navigator.of(context).push(AttachmentViewPage.route(
-                        attachments: attachments, index: index));
-                  },
-                );
-              }),
+          child: WinSideways(
+              child: ListView.builder(
+                  scrollDirection: Axis.horizontal,
+                  itemCount: attachments.length,
+                  itemBuilder: (context, index) {
+                    return GestureDetector(
+                      child: Center(
+                        child: SizedBox(
+                          height: tileSize,
+                          width: tileSize,
+                          child: Card.filled(
+                              clipBehavior: Clip.antiAlias,
+                              child: AttachmentTileBackground(
+                                  attachment: attachments[index])),
+                        ),
+                      ),
+                      onTap: () async {
+                        await Navigator.of(context).push(
+                            AttachmentViewPage.route(
+                                attachments: attachments, index: index));
+                      },
+                    );
+                  })),
         );
       },
     );

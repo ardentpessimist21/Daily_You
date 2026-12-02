@@ -2,6 +2,7 @@
 // SPDX-License-Identifier: GPL-3.0-only
 // Additional terms under GPLv3 section 7 apply; see ADDITIONAL_TERMS.md.
 
+import 'package:daily_you/fork/windows_input.dart';
 import 'dart:ui' show lerpDouble;
 import 'package:material_ui/material_ui.dart';
 
@@ -131,7 +132,8 @@ class ConnectedButtonGroup extends StatelessWidget {
   Widget build(BuildContext context) {
     return LayoutBuilder(
       builder: (context, constraints) {
-        return SingleChildScrollView(
+        return WinSideways(
+            child: SingleChildScrollView(
           scrollDirection: Axis.horizontal,
           child: ConstrainedBox(
             constraints: BoxConstraints(
@@ -158,7 +160,7 @@ class ConnectedButtonGroup extends StatelessWidget {
               ),
             ),
           ),
-        );
+        ));
       },
     );
   }

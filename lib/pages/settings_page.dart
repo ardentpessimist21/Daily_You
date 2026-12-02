@@ -2,6 +2,8 @@
 // SPDX-License-Identifier: GPL-3.0-only
 // Additional terms under GPLv3 section 7 apply; see ADDITIONAL_TERMS.md.
 
+import 'package:daily_you/fork/windows_input.dart';
+import 'package:daily_you/fork/windows_shell.dart';
 import 'dart:io';
 import 'package:daily_you/config_provider.dart';
 import 'package:daily_you/fork/places.dart';
@@ -151,6 +153,11 @@ class _SettingsPageState extends State<SettingsPage> {
                   title: 'Quick entry',
                   icon: Icons.bolt_rounded,
                   page: const QuickEntrySettings()),
+            if (WinShell.isWindows)
+              SettingsCategory(
+                  title: 'Keyboard shortcuts',
+                  icon: Icons.keyboard_rounded,
+                  page: const KeyboardShortcutsPage()),
           ]),
           SettingsGroup(title: l10n.settingsGroupReminders, children: [
             if (Platform.isAndroid)

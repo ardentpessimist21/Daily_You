@@ -306,6 +306,9 @@ class EntryDayCell extends StatelessWidget {
             },
         onLongPress:
             selectDay ?? () => _showPopupMenu(context, entriesProvider),
+        // Windows: right-click opens the day's menu
+        onSecondaryTap:
+            selectDay ?? () => _showPopupMenu(context, entriesProvider),
         child: SizedBox(
           width: cellSize,
           height: cellSize,
@@ -403,6 +406,8 @@ class EntryDayCell extends StatelessWidget {
               behavior: HitTestBehavior.translucent,
               onTap: selectDay ?? () => _newEntry(context),
               onLongPress:
+                  selectDay ?? () => _showPopupMenu(context, entriesProvider),
+              onSecondaryTap:
                   selectDay ?? () => _showPopupMenu(context, entriesProvider),
               child: SizedBox(
                 width: cellSize,

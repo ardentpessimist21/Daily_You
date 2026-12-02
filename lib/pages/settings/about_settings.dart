@@ -2,6 +2,7 @@
 // SPDX-License-Identifier: GPL-3.0-only
 // Additional terms under GPLv3 section 7 apply; see ADDITIONAL_TERMS.md.
 
+import 'package:daily_you/fork/windows_shell.dart';
 import 'package:daily_you/config_provider.dart';
 import 'package:daily_you/device_info_service.dart';
 import 'package:daily_you/theme_mode_provider.dart';
@@ -47,7 +48,10 @@ class _AboutSettingsState extends State<AboutSettings> {
               child: SettingsIconAction(
                   title: AppLocalizations.of(context)!.settingsVersion,
                   leading: Icons.info_outline_rounded,
-                  hint: DeviceInfoService().appInfo?.version ?? "0.0.0",
+                  // The Windows build says which APK it matches
+                  hint: WinShell.versionLabel.isNotEmpty
+                      ? WinShell.versionLabel
+                      : DeviceInfoService().appInfo?.version ?? "0.0.0",
                   icon: Icon(Icons.open_in_new_rounded),
                   onPressed: () async {
                     await launchUrl(

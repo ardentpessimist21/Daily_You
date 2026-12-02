@@ -24,6 +24,8 @@ jobs:
       CL: /D_SILENCE_EXPERIMENTAL_COROUTINE_DEPRECATION_WARNINGS
     steps:
       - uses: actions/checkout@v4
+        with:
+          fetch-depth: 30
 
       - uses: subosito/flutter-action@v2
         with:
@@ -31,8 +33,11 @@ jobs:
           channel: stable
           cache: true
 
-      # Gives the Windows build the same number as the APK built from the
-      # same commit (3.7.0.<APK run>), so the two can be matched up.
+      # Named after the APK it matches: the newest APK built from this
+      # commit or one before it, plus the Windows build number kept in
+      # windows/WINDOWS_BUILD, e.g. "3.7.0.74 (Windows 1)". Windows only
+      # takes three-part version names, so the file version is
+      # 3.7.0 + build 74 and About shows the full label.
       - name: Work out version
         id: version
         shell: bash
@@ -40,17 +45,22 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           base=$(grep -m1 '^version:' pubspec.yaml | sed -E 's/version: *([0-9.]+).*/\1/')
-          apk=$(gh run list -R "${{ github.repository }}" --workflow build-apk.yml \
-                --commit "${{ github.sha }}" --limit 1 --json number --jq '.[0].number' 2>/dev/null || true)
-          if [ -n "$apk" ]; then
-            num=$apk
-          else
-            # No APK build for this commit; fall back to this workflow's run
-            num=${{ github.run_number }}
-            echo "::warning::No APK build found for this commit; numbered from the Windows run instead."
+          apk=""
+          for sha in $(git rev-list --max-count=30 HEAD); do
+            apk=$(gh run list -R "${{ github.repository }}" --workflow build-apk.yml \
+                  --commit "$sha" --status success --limit 1 --json number --jq '.[0].number' 2>/dev/null || true)
+            [ -n "$apk" ] && break
+          done
+          if [ -z "$apk" ]; then
+            apk=${{ github.run_number }}
+            echo "::warning::No APK build found in recent history; numbered from the Windows run instead."
           fi
-          echo "name=$base.$num" >> "$GITHUB_OUTPUT"
-          echo "num=$num" >> "$GITHUB_OUTPUT"
+          win=$(tr -dc '0-9' < windows/WINDOWS_BUILD 2>/dev/null || true)
+          win=${win:-1}
+          echo "base=$base" >> "$GITHUB_OUTPUT"
+          echo "apk=$apk" >> "$GITHUB_OUTPUT"
+          echo "label=$base.$apk (Windows $win)" >> "$GITHUB_OUTPUT"
+          echo "file=$base.$apk-windows-$win" >> "$GITHUB_OUTPUT"
 
       # Windows equivalent of the Android "dev" flavour: own name, own exe,
       # own data folder (the data folder comes from ProductName).
@@ -83,13 +93,14 @@ jobs:
         shell: pwsh
         run: |
           flutter build windows --release `
-            --build-name=${{ steps.version.outputs.name }} `
-            --build-number=${{ steps.version.outputs.num }}
+            --build-name=${{ steps.version.outputs.base }} `
+            --build-number=${{ steps.version.outputs.apk }} `
+            "--dart-define=DY_VERSION_LABEL=${{ steps.version.outputs.label }}"
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
-          echo "::notice::Built Daily You Dev ${{ steps.version.outputs.name }} for Windows"
+          echo "::notice::Built Daily You Dev ${{ steps.version.outputs.label }} for Windows"
 
       - uses: actions/upload-artifact@v4
         with:
-          name: daily-you-dev-windows-${{ steps.version.outputs.name }}
+          name: daily-you-dev-windows-${{ steps.version.outputs.file }}
           path: build/windows/x64/runner/Release/
           retention-days: 30

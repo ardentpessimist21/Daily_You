@@ -2,6 +2,8 @@
 // SPDX-License-Identifier: GPL-3.0-only
 // Additional terms under GPLv3 section 7 apply; see ADDITIONAL_TERMS.md.
 
+import 'package:daily_you/fork/windows_input.dart';
+import 'package:daily_you/fork/windows_shell.dart';
 import 'dart:async';
 import 'dart:io';
 import 'dart:math';
@@ -358,6 +360,9 @@ void main() async {
 
   configureLogging();
 
+  // Windows: the phone-shaped window with no title bar (3.7.0.74 Windows 1)
+  await WinShell.init();
+
   // Create the config file if it doesn't exist
   await ConfigProvider.instance.init();
 
@@ -636,6 +641,10 @@ class _MainAppState extends State<MainApp> {
                     ?.unfocus(disposition: UnfocusDisposition.scope)
                 : null,
             child: MaterialApp(
+                navigatorKey: WinHooks.navigatorKey,
+                // Windows only: the window strip and keyboard shortcuts
+                builder: (context, child) => WinAppKeys(
+                    child: WindowsFrame(child: child ?? const SizedBox())),
                 onGenerateTitle: (context) =>
                     AppLocalizations.of(context)!.appTitle,
                 title: 'Daily You',
