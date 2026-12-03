@@ -5,6 +5,7 @@
 import 'dart:async';
 
 import 'package:daily_you/database/attachment_storage.dart';
+import 'package:daily_you/fork/picture_memory.dart';
 import 'package:daily_you/widgets/local_image_cache.dart';
 import 'package:flutter/foundation.dart';
 import 'package:material_ui/material_ui.dart';
@@ -103,7 +104,8 @@ class _LocalImageLoaderState extends State<LocalImageLoader> {
   @override
   Widget build(BuildContext context) {
     if (_bytes != null) {
-      return Image.memory(
+      return ReleasablePicture(
+          child: Image.memory(
         _bytes!,
         fit: BoxFit.cover,
         width: double.infinity,
@@ -119,7 +121,7 @@ class _LocalImageLoaderState extends State<LocalImageLoader> {
             ),
           );
         },
-      );
+      ));
     } else {
       if (_imageNotFound) {
         // Image not found

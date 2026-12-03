@@ -92,6 +92,7 @@
              screen, its notification replies, tile, widget and boot repost -->
         <activity
             android:name=".QuickEntryActivity"
+            android:process=":quick"
             android:exported="true"
             android:showWhenLocked="true"
             tools:targetApi="27"
@@ -115,6 +116,11 @@
         </activity>
         <receiver
             android:name=".QuickReplyReceiver"
+            android:exported="false"/>
+        <!-- 3.7.0.77: the quick-entry window runs in its own process; it
+             tells the main process when it opens, closes and saves -->
+        <receiver
+            android:name=".QuickEntrySheetReceiver"
             android:exported="false"/>
         <receiver
             android:name=".QuickEntryBootReceiver"

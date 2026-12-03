@@ -6,6 +6,7 @@ import 'dart:async';
 import 'dart:io';
 import 'dart:math';
 
+import 'package:daily_you/fork/picture_memory.dart';
 import 'package:android_alarm_manager_plus/android_alarm_manager_plus.dart';
 import 'package:daily_you/config_provider.dart';
 import 'package:daily_you/custom_locale_delegates.dart';
@@ -353,6 +354,8 @@ void main() async {
   }
   databaseFactory = databaseFactoryFfi;
   WidgetsFlutterBinding.ensureInitialized();
+  // 3.7.0.77: let go of pictures while out of sight (Android)
+  PictureMemory.instance.start();
   VideoPlayerMediaKit.ensureInitialized(linux: true, windows: true);
   JustAudioMediaKit.ensureInitialized(linux: true, windows: true);
 

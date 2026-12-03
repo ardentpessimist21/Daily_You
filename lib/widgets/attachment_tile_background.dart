@@ -4,6 +4,7 @@
 
 import 'dart:typed_data';
 
+import 'package:daily_you/fork/picture_memory.dart';
 import 'package:daily_you/models/attachment.dart';
 import 'package:daily_you/widgets/attachment_type_presentation.dart';
 import 'package:daily_you/widgets/audio_waveform_decoration.dart';
@@ -77,7 +78,8 @@ class _VideoTileBackgroundState extends State<VideoTileBackground> {
           fit: StackFit.expand,
           children: [
             if (thumbnail != null)
-              Image.memory(thumbnail, fit: BoxFit.cover)
+              ReleasablePicture(
+                  child: Image.memory(thumbnail, fit: BoxFit.cover))
             else
               Container(
                 color: Theme.of(context).colorScheme.surfaceContainer,

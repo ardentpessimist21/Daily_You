@@ -14,6 +14,9 @@ import androidx.core.app.NotificationManagerCompat
 import io.flutter.embedding.android.FlutterActivityLaunchConfigs.BackgroundMode
 import io.flutter.embedding.android.FlutterFragmentActivity
 import io.flutter.embedding.engine.FlutterEngine
+import android.os.Handler
+import android.os.Looper
+import android.os.Process
 import io.flutter.plugin.common.MethodChannel
 
 /**
@@ -61,7 +64,11 @@ class QuickEntryActivity : FlutterFragmentActivity() {
                     "saved" -> {
                         NotificationManagerCompat.from(this)
                             .cancel(QuickEntry.REMINDER_NOTIFICATION_ID)
-                        QuickEntryNotifier.afterSave(this, call.argument<String>("lastLabel"), null)
+                        // The notification and its settings live in the main process
+                        QuickEntrySheetReceiver.send(
+                            this, QuickEntrySheetReceiver.ACTION_SAVED,
+                            call.argument<String>("lastLabel")
+                        )
                         result.success(null)
                     }
                     "close" -> {
@@ -87,15 +94,29 @@ class QuickEntryActivity : FlutterFragmentActivity() {
             } }
     }
 
-    // The floating button hides while the sheet is open
+    // The floating button hides while the sheet is open. It runs in the
+    // main process, so it's told by broadcast (3.7.0.77)
     override fun onResume() {
         super.onResume()
-        FloatingButtonService.sheetOpen = true
+        QuickEntrySheetReceiver.send(this, QuickEntrySheetReceiver.ACTION_OPEN)
     }
 
     override fun onPause() {
-        FloatingButtonService.sheetOpen = false
+        QuickEntrySheetReceiver.send(this, QuickEntrySheetReceiver.ACTION_CLOSED)
         super.onPause()
+    }
+
+    // 3.7.0.77: closing ends this window's whole process, so everything it
+    // loaded (the journal, the camera, pictures) goes back to the phone.
+    // Each note used to leave 30-40 MB behind.
+    override fun onDestroy() {
+        val closing = isFinishing
+        super.onDestroy()
+        if (closing) {
+            Handler(Looper.getMainLooper()).postDelayed(
+                { Process.killProcess(Process.myPid()) }, 400
+            )
+        }
     }
 
     override fun onNewIntent(intent: Intent) {

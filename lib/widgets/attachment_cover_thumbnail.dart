@@ -4,6 +4,7 @@
 
 import 'dart:typed_data';
 
+import 'package:daily_you/fork/picture_memory.dart';
 import 'package:daily_you/models/attachment.dart';
 import 'package:daily_you/widgets/local_image_cache.dart';
 import 'package:daily_you/widgets/local_image_loader.dart';
@@ -66,7 +67,10 @@ class _AttachmentCoverThumbnailState extends State<AttachmentCoverThumbnail> {
       initialData: VideoThumbnailCache.instance.peek(first.filePath),
       builder: (context, snapshot) {
         final bytes = snapshot.data;
-        if (bytes != null) return Image.memory(bytes, fit: BoxFit.cover);
+        if (bytes != null) {
+          return ReleasablePicture(
+              child: Image.memory(bytes, fit: BoxFit.cover));
+        }
         if (snapshot.connectionState != ConnectionState.done) {
           return const SizedBox.shrink();
         }
