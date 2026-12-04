@@ -184,10 +184,10 @@ List<Influence> tagInfluences(
   if (range <= 0) return const [];
   final results = <Influence>[];
   for (final tag in tags) {
+    // ⭐ Favourite counts too, as in upstream
     if (tag.id == null ||
         tag.id == excludedTagId ||
-        tag.tagType != TagType.label ||
-        Favourites.isFavouriteTag(tag)) {
+        tag.tagType != TagType.label) {
       continue;
     }
     final present = <double>[], absent = <double>[];
