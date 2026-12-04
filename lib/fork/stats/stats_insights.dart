@@ -112,87 +112,286 @@ class Influence {
   double get swing => withTag - without;
 }
 
-/// The fewest days on each side before a tag is shown (as upstream)
-const int minimumInfluenceDays = 8;
+/// One log for Influences: its mood (0…4, lowest first, as upstream),
+/// its label tags and its tracker values.
+typedef InfluenceSample = ({
+  double? mood,
+  Set<int> labelTagIds,
+  Map<int, double> trackerValues,
+});
+
+typedef SampleMeasure = double? Function(InfluenceSample sample);
+
+/// Logs that have at least one tag, as Influences samples.
+List<InfluenceSample> influenceSamples(
+    List<Entry> entries, List<EntryTag> entryTags, List<Tag> tags) {
+  final tagById = {for (final t in tags) t.id: t};
+  final usesByEntry = <int, List<EntryTag>>{};
+  for (final use in entryTags) {
+    (usesByEntry[use.entryId] ??= []).add(use);
+  }
+  return [
+    for (final entry in entries)
+      if (usesByEntry[entry.id]?.isNotEmpty ?? false)
+        _sampleOf(entry, usesByEntry[entry.id]!, tagById),
+  ];
+}
+
+InfluenceSample _sampleOf(
+    Entry entry, List<EntryTag> uses, Map<int?, Tag> tagById) {
+  final labels = <int>{};
+  final values = <int, double>{};
+  for (final use in uses) {
+    final tag = tagById[use.tagId];
+    if (tag == null) continue;
+    if (tag.tagType == TagType.label) {
+      labels.add(tag.id!);
+    } else if (double.tryParse(use.value ?? '') case final value?) {
+      values[tag.id!] = value;
+    }
+  }
+  return (
+    mood: entry.mood == null ? null : (entry.mood! + 2).toDouble(),
+    labelTagIds: labels,
+    trackerValues: values,
+  );
+}
+
+/// Influences (upstream 3.11.1's rules): label tags whose logs differ
+/// clearly in [measureOf] from logs without them. At least 8 logs each
+/// side, Welch t >= 2, and a big enough swing for how consistent it is.
+/// Strongest first, at most 10.
+const int minimumInfluenceSamples = 8;
 const int maximumInfluences = 10;
+const List<({double swing, double correlation})> _thresholds = [
+  (swing: 0.3, correlation: 0),
+  (swing: 0.2, correlation: 0.5),
+  (swing: 0.1, correlation: 0.7),
+];
 
-/// How each tag goes with mood: average mood on days with it against days
-/// without. Only tags with enough days on both sides and a clear
-/// difference (Welch t ≥ 2) are shown, strongest first.
-List<Influence> moodInfluences(
-  List<Entry> entries,
-  List<EntryTag> entryTags,
+List<Influence> tagInfluences(
+  List<InfluenceSample> samples,
   List<Tag> tags,
-) {
-  // One mood per day: the average of that day's logs
-  final dayMoods = <DateTime, List<int>>{};
-  final dayOfEntry = <int, DateTime>{};
-  for (final entry in entries) {
-    final day = _day(entry.timeCreate);
-    if (entry.id != null) dayOfEntry[entry.id!] = day;
-    if (entry.mood != null) (dayMoods[day] ??= []).add(entry.mood!);
-  }
-  if (dayMoods.length < minimumInfluenceDays * 2) return const [];
-  final moodOfDay = {
-    for (final MapEntry(key: day, value: moods) in dayMoods.entries)
-      day: moods.reduce((a, b) => a + b) / moods.length,
-  };
-
-  final daysByTag = <int, Set<DateTime>>{};
-  for (final entryTag in entryTags) {
-    final day = dayOfEntry[entryTag.entryId];
-    if (day == null) continue;
-    (daysByTag[entryTag.tagId] ??= {}).add(day);
-  }
-
+  SampleMeasure measureOf, {
+  int? excludedTagId,
+  double? scaleRange,
+  bool requireDistinctLevels = false,
+}) {
+  final measured = [for (final s in samples) measureOf(s)].nonNulls.toList();
+  if (measured.isEmpty) return const [];
+  final range =
+      scaleRange ?? measured.reduce(math.max) - measured.reduce(math.min);
+  if (range <= 0) return const [];
   final results = <Influence>[];
   for (final tag in tags) {
-    if (tag.id == null || Favourites.isFavouriteTag(tag)) continue;
-    final days = daysByTag[tag.id];
-    if (days == null) continue;
-    final withMoods = <double>[], withoutMoods = <double>[];
-    moodOfDay.forEach((day, mood) =>
-        (days.contains(day) ? withMoods : withoutMoods).add(mood));
-    if (withMoods.length < minimumInfluenceDays ||
-        withoutMoods.length < minimumInfluenceDays) {
+    if (tag.id == null ||
+        tag.id == excludedTagId ||
+        tag.tagType != TagType.label ||
+        Favourites.isFavouriteTag(tag)) {
       continue;
     }
-    final a = _meanVar(withMoods), b = _meanVar(withoutMoods);
-    final se = math.sqrt(a.$2 / withMoods.length + b.$2 / withoutMoods.length);
-    final diff = a.$1 - b.$1;
-    final t = se == 0 ? (diff == 0 ? 0 : double.infinity) : diff.abs() / se;
-    if (t < 2 || diff.abs() < 0.1) continue;
+    final present = <double>[], absent = <double>[];
+    for (final s in samples) {
+      final value = measureOf(s);
+      if (value == null) continue;
+      (s.labelTagIds.contains(tag.id) ? present : absent).add(value);
+    }
+    if (present.length < minimumInfluenceSamples ||
+        absent.length < minimumInfluenceSamples) {
+      continue;
+    }
+    final p = _meanVar(present), a = _meanVar(absent);
+    final swing = (p.$1 - a.$1).abs() / range;
+    if (swing < _thresholds.last.swing) continue;
+    if (requireDistinctLevels && p.$1.round() == a.$1.round()) continue;
+    final se = math.sqrt(p.$2 / present.length + a.$2 / absent.length);
+    final t = se == 0 ? double.infinity : (p.$1 - a.$1).abs() / se;
+    if (t < 2) continue;
+    final all = [...present, ...absent];
+    final mean = all.reduce((x, y) => x + y) / all.length;
+    final spread = math.sqrt(
+        all.fold(0.0, (sum, v) => sum + (v - mean) * (v - mean)) / all.length);
+    final correlation = spread == 0
+        ? 0.0
+        : (p.$1 - a.$1).abs() *
+            math.sqrt(present.length * absent.length) /
+            (all.length * spread);
+    if (!_thresholds
+        .any((th) => swing >= th.swing && correlation >= th.correlation)) {
+      continue;
+    }
     results.add(Influence(
-        tag: tag, without: b.$1, withTag: a.$1, daysWith: withMoods.length));
+        tag: tag, without: a.$1, withTag: p.$1, daysWith: present.length));
   }
   results.sort((x, y) => y.swing.abs().compareTo(x.swing.abs()));
   return results.take(maximumInfluences).toList();
 }
 
-/// Mood on days with and without one tag, whether or not it's clear-cut
-/// (for that tag's own page). Null without enough days on both sides.
-Influence? moodWithTag(List<Entry> entries, List<EntryTag> entryTags, Tag tag) {
-  final ids = entryIdsWithTag(entryTags, tag.id!);
-  final withMoods = <double>[], withoutMoods = <double>[];
-  final dayMoods = <DateTime, (List<int>, bool)>{};
-  for (final entry in entries) {
-    if (entry.mood == null) continue;
-    final day = _day(entry.timeCreate);
-    final slot = dayMoods[day] ?? (<int>[], false);
-    slot.$1.add(entry.mood!);
-    dayMoods[day] = (slot.$1, slot.$2 || ids.contains(entry.id));
+/// Influences Mood. Values are mood positions 0…4 (lowest first).
+List<Influence> moodInfluences(
+        List<Entry> entries, List<EntryTag> entryTags, List<Tag> tags) =>
+    tagInfluences(
+      influenceSamples(entries, entryTags, tags),
+      tags,
+      (s) => s.mood,
+      scaleRange: 4,
+      requireDistinctLevels: true,
+    );
+
+// ------------------------------------------------------- Tag page headline
+
+/// A label tag over a range (upstream 3.11.1's LabelSummary): days with a
+/// log that have the tag, days with a log that don't, longest run.
+class LabelSummary {
+  const LabelSummary({
+    required this.daysPresent,
+    required this.daysAbsent,
+    required this.bestStreak,
+    required this.trendPoints,
+    required this.presentDays,
+  });
+
+  final int daysPresent;
+  final int daysAbsent;
+  final int bestStreak;
+
+  /// Change in % of days against the range before, or null
+  final int? trendPoints;
+  final Set<DateTime> presentDays;
+
+  double get presentFraction => daysPresent + daysAbsent == 0
+      ? 0
+      : daysPresent / (daysPresent + daysAbsent);
+}
+
+class TrackerSummary {
+  const TrackerSummary({
+    required this.average,
+    required this.highest,
+    required this.lowest,
+    required this.daysLogged,
+    required this.trend,
+  });
+
+  final double? average;
+  final double? highest;
+  final double? lowest;
+  final int daysLogged;
+  final double? trend;
+}
+
+/// The same length of time just before [days], for trends. Null for All
+/// Time; the year before for a picked year.
+StatsDays? priorDays(StatsDays days, StatsRange range, int? year) {
+  if (range == StatsRange.allTime && year == null) return null;
+  if (year != null) {
+    return StatsDays(DateTime(year - 1), DateTime(year - 1, 12, 31));
   }
-  for (final (moods, tagged) in dayMoods.values) {
-    final mood = moods.reduce((a, b) => a + b) / moods.length;
-    (tagged ? withMoods : withoutMoods).add(mood);
-  }
-  if (withMoods.length < 2 || withoutMoods.length < 2) return null;
-  return Influence(
-    tag: tag,
-    without: _meanVar(withoutMoods).$1,
-    withTag: _meanVar(withMoods).$1,
-    daysWith: withMoods.length,
+  final count = days.dayCount;
+  return StatsDays(
+    DateTime(days.first.year, days.first.month, days.first.day - count),
+    DateTime(days.first.year, days.first.month, days.first.day - 1),
   );
+}
+
+const int _minimumPriorDaysForTrend = 5;
+
+bool _within(DateTime day, StatsDays days) =>
+    !day.isBefore(days.first) && !day.isAfter(days.last);
+
+/// Logged days in [days]: day → that day's entries.
+Map<DateTime, List<Entry>> _loggedDays(List<Entry> all, StatsDays days) {
+  final byDay = <DateTime, List<Entry>>{};
+  for (final entry in all) {
+    final day = _day(entry.timeCreate);
+    if (_within(day, days)) (byDay[day] ??= []).add(entry);
+  }
+  return byDay;
+}
+
+LabelSummary labelSummary(List<Entry> allPast, List<EntryTag> entryTags,
+    int tagId, StatsDays days, StatsDays? prior) {
+  final ids = entryIdsWithTag(entryTags, tagId);
+  ({int present, int logged, List<DateTime> presentDays}) count(StatsDays d) {
+    final logged = _loggedDays(allPast, d);
+    final present = [
+      for (final MapEntry(key: day, value: list) in logged.entries)
+        if (list.any((e) => ids.contains(e.id))) day
+    ]..sort();
+    return (
+      present: present.length,
+      logged: logged.length,
+      presentDays: present
+    );
+  }
+
+  final now = count(days);
+  int? trend;
+  if (prior != null && now.logged > 0) {
+    final before = count(prior);
+    if (before.logged >= _minimumPriorDaysForTrend) {
+      final points =
+          ((now.present / now.logged - before.present / before.logged) * 100)
+              .round();
+      trend = points == 0 ? null : points;
+    }
+  }
+  return LabelSummary(
+    daysPresent: now.present,
+    daysAbsent: now.logged - now.present,
+    bestStreak: _longestRun(now.presentDays),
+    trendPoints: trend,
+    presentDays: now.presentDays.toSet(),
+  );
+}
+
+TrackerSummary trackerSummary(List<Entry> allPast, List<EntryTag> entryTags,
+    int tagId, StatsDays days, StatsDays? prior) {
+  List<double> dayValues(StatsDays d) {
+    final byEntry = trackerValuesByEntry(allPast, entryTags, tagId);
+    final perDay = <DateTime, List<double>>{};
+    for (final entry in allPast) {
+      final day = _day(entry.timeCreate);
+      final value = byEntry[entry.id];
+      if (value != null && _within(day, d)) (perDay[day] ??= []).add(value);
+    }
+    return [
+      for (final list in perDay.values)
+        list.reduce((a, b) => a + b) / list.length
+    ];
+  }
+
+  double mean(List<double> xs) => xs.reduce((a, b) => a + b) / xs.length;
+  final values = dayValues(days);
+  double? trend;
+  if (prior != null && values.isNotEmpty) {
+    final before = dayValues(prior);
+    if (before.length >= _minimumPriorDaysForTrend) {
+      final change = ((mean(values) - mean(before)) * 10).round() / 10;
+      trend = change == 0 ? null : change;
+    }
+  }
+  return TrackerSummary(
+    average: values.isEmpty ? null : mean(values),
+    highest: values.isEmpty ? null : values.reduce(math.max),
+    lowest: values.isEmpty ? null : values.reduce(math.min),
+    daysLogged: values.length,
+    trend: trend,
+  );
+}
+
+int _longestRun(List<DateTime> sortedDays) {
+  var longest = 0, run = 0;
+  DateTime? previous;
+  for (final day in sortedDays) {
+    run = previous != null &&
+            DateTime(previous.year, previous.month, previous.day + 1) == day
+        ? run + 1
+        : 1;
+    longest = math.max(longest, run);
+    previous = day;
+  }
+  return longest;
 }
 
 (double, double) _meanVar(List<double> xs) {

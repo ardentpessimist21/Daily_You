@@ -1551,5 +1551,19 @@
   "syncCopyUnreadable": "This copy couldn't be opened.",
   "@syncCopyUnreadable": {},
   "windowsUnlockHint": "Enter to unlock",
-  "@windowsUnlockHint": {}
+  "@windowsUnlockHint": {},
+  "statsInfluencesOf": "Influences {subject}",
+  "@statsInfluencesOf": {"placeholders": {"subject": {"type": "String"}}},
+  "statsOfDaysLabel": "of Days",
+  "@statsOfDaysLabel": {},
+  "statsAverageTitle": "Average",
+  "@statsAverageTitle": {},
+  "statsHighestTitle": "Highest",
+  "@statsHighestTitle": {},
+  "statsLowestTitle": "Lowest",
+  "@statsLowestTitle": {},
+  "statsDaysLoggedTitle": "Days Logged",
+  "@statsDaysLoggedTitle": {},
+  "statsLongestStreakTitle": "Longest Streak",
+  "@statsLongestStreakTitle": {}
 }

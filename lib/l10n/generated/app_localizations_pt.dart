@@ -2620,6 +2620,29 @@ class AppLocalizationsPt extends AppLocalizations {
 
   @override
   String get windowsUnlockHint => 'Enter to unlock';
+
+  @override
+  String statsInfluencesOf(String subject) {
+    return 'Influences $subject';
+  }
+
+  @override
+  String get statsOfDaysLabel => 'of Days';
+
+  @override
+  String get statsAverageTitle => 'Average';
+
+  @override
+  String get statsHighestTitle => 'Highest';
+
+  @override
+  String get statsLowestTitle => 'Lowest';
+
+  @override
+  String get statsDaysLoggedTitle => 'Days Logged';
+
+  @override
+  String get statsLongestStreakTitle => 'Longest Streak';
 }
 
 /// The translations for Portuguese, as used in Brazil (`pt_BR`).

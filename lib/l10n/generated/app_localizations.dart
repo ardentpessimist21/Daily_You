@@ -4427,6 +4427,48 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Enter to unlock'**
   String get windowsUnlockHint;
+
+  /// No description provided for @statsInfluencesOf.
+  ///
+  /// In en, this message translates to:
+  /// **'Influences {subject}'**
+  String statsInfluencesOf(String subject);
+
+  /// No description provided for @statsOfDaysLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'of Days'**
+  String get statsOfDaysLabel;
+
+  /// No description provided for @statsAverageTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Average'**
+  String get statsAverageTitle;
+
+  /// No description provided for @statsHighestTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Highest'**
+  String get statsHighestTitle;
+
+  /// No description provided for @statsLowestTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Lowest'**
+  String get statsLowestTitle;
+
+  /// No description provided for @statsDaysLoggedTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Days Logged'**
+  String get statsDaysLoggedTitle;
+
+  /// No description provided for @statsLongestStreakTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Longest Streak'**
+  String get statsLongestStreakTitle;
 }
 
 class _AppLocalizationsDelegate

@@ -27,11 +27,11 @@ import 'package:daily_you/utils/chart_y_range.dart';
 import 'package:daily_you/utils/tag_visuals.dart';
 import 'package:daily_you/widgets/app_dialog.dart';
 import 'package:daily_you/widgets/distribution_chart.dart';
-import 'package:daily_you/widgets/label_summary_card.dart';
 import 'package:daily_you/widgets/tag_icon_glyph.dart';
 import 'package:daily_you/widgets/tag_picker_dialog.dart';
 import 'package:daily_you/widgets/value_by_day_chart.dart';
 import 'package:daily_you/widgets/value_over_time_chart.dart';
+import 'package:intl/intl.dart' hide TextDirection;
 import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
 
@@ -99,6 +99,14 @@ class _SubjectStatsPageState extends State<SubjectStatsPage> {
         valueListenable: StatsScope.window,
         builder: (context, window, _) {
           final entries = entriesForStats(past, window.range, window.year);
+          final days = StatsDays.of(past, window.range, window.year);
+          final inputs = (
+            past: past,
+            entries: entries,
+            days: days,
+            prior: priorDays(days, window.range, window.year),
+            tags: tagsProvider,
+          );
           final yearStart = window.year == null ? null : DateTime(window.year!);
           final yearEnd = window.year == null
               ? null
@@ -110,10 +118,10 @@ class _SubjectStatsPageState extends State<SubjectStatsPage> {
               ...switch (subject) {
                 MoodSubject() => _moodCharts(
                     context, entries, tagsProvider, yearStart, yearEnd),
-                TrackerSubject(tag: final tag) => _trackerCharts(
-                    context, entries, tagsProvider, tag, yearStart, yearEnd),
-                LabelSubject(tag: final tag) => _labelCharts(
-                    context, entries, tagsProvider, tag, yearStart, yearEnd),
+                TrackerSubject(tag: final tag) =>
+                  _trackerCharts(context, inputs, tag, yearStart, yearEnd),
+                LabelSubject(tag: final tag) =>
+                  _labelCharts(context, inputs, tag),
               },
             ],
           );
@@ -173,20 +181,64 @@ class _SubjectStatsPageState extends State<SubjectStatsPage> {
         days: moodByWeekday(entries,
             firstWeekday: StatsScope.firstWeekday(context)),
       ),
+      // Hidden until some tag clearly goes with mood (as upstream)
+      if (moodInfluences(entries, tagsProvider.entryTags, tagsProvider.tags)
+          case final influences when influences.isNotEmpty)
+        InfluencesCard.mood(
+          title: l10n.statsInfluencesTitle,
+          influences: influences,
+          onOpenTag: _showTag,
+        ),
+    ];
+  }
+
+  /// A tag picked under Influences: this page shows it (as upstream).
+  void _showTag(Tag tag) => setState(() => _subjectConfig =
+      (tag.tagType == TagType.tracker ? TrackerSubject(tag) : LabelSubject(tag))
+          .toConfigString());
+
+  List<Widget> _influences(
+    BuildContext context,
+    _Inputs inputs, {
+    required String subjectName,
+    required SampleMeasure measureOf,
+    required int tagId,
+    double? minimum,
+    double? maximum,
+    bool padAxis = true,
+    required Widget Function(double value) scaleLabelBuilder,
+  }) {
+    final influences = tagInfluences(
+      influenceSamples(inputs.entries, inputs.tags.entryTags, inputs.tags.tags),
+      inputs.tags.tags,
+      measureOf,
+      excludedTagId: tagId,
+    );
+    if (influences.isEmpty) return const [];
+    return [
       InfluencesCard(
-        influences:
-            moodInfluences(entries, tagsProvider.entryTags, tagsProvider.tags),
-        onOpenTag: (tag) => openSubjectPage(context, tag),
+        title: AppLocalizations.of(context)!.statsInfluencesOf(subjectName),
+        influences: influences,
+        onOpenTag: _showTag,
+        minimum: minimum,
+        maximum: maximum,
+        padAxis: padAxis,
+        scaleLabelBuilder: scaleLabelBuilder,
       ),
     ];
   }
 
-  List<Widget> _trackerCharts(BuildContext context, List<Entry> entries,
-      TagsProvider tagsProvider, Tag tag, DateTime? start, DateTime? end) {
+  List<Widget> _trackerCharts(BuildContext context, _Inputs inputs, Tag tag,
+      DateTime? start, DateTime? end) {
     final l10n = AppLocalizations.of(context)!;
+    final number = NumberFormat.decimalPattern();
+    final decimal = NumberFormat('#,##0.#');
     final tagColor = tag.resolvedColor(context);
+    final entries = inputs.entries;
+    final summary = trackerSummary(
+        inputs.past, inputs.tags.entryTags, tag.id!, inputs.days, inputs.prior);
     final valueByEntryId =
-        trackerValuesByEntry(entries, tagsProvider.entryTags, tag.id!);
+        trackerValuesByEntry(entries, inputs.tags.entryTags, tag.id!);
     final dataPoints = [
       for (final entry in entries)
         if (valueByEntryId[entry.id] case final value?)
@@ -197,6 +249,22 @@ class _SubjectStatsPageState extends State<SubjectStatsPage> {
     final (minY, maxY) = trackerYRange(rawValues);
     final trackerRange = FixedYRange(minY: minY, maxY: maxY);
     return [
+      StatHeadlineCard(accentColor: tagColor, items: [
+        StatHeadlineItem(
+          label: l10n.statsAverageTitle,
+          text: decimal.format(summary.average ?? 0),
+          trend: TrendChip.fromChange(summary.trend, decimal.format),
+        ),
+        StatHeadlineItem(
+            label: l10n.statsHighestTitle,
+            text: decimal.format(summary.highest ?? 0)),
+        StatHeadlineItem(
+            label: l10n.statsLowestTitle,
+            text: decimal.format(summary.lowest ?? 0)),
+        StatHeadlineItem(
+            label: l10n.statsDaysLoggedTitle,
+            text: number.format(summary.daysLogged)),
+      ]),
       ValueOverTimeChart(
         fixedStart: start,
         fixedEnd: end,
@@ -222,64 +290,81 @@ class _SubjectStatsPageState extends State<SubjectStatsPage> {
         color: tagColor,
         anchorAtZero: true,
       ),
-      ..._moodWith(context, entries, tagsProvider, tag),
+      ..._influences(
+        context,
+        inputs,
+        subjectName: tag.name,
+        measureOf: (sample) => sample.trackerValues[tag.id!],
+        tagId: tag.id!,
+        scaleLabelBuilder: (value) => Text(decimal.format(value)),
+      ),
     ];
   }
 
-  List<Widget> _labelCharts(BuildContext context, List<Entry> entries,
-      TagsProvider tagsProvider, Tag tag, DateTime? start, DateTime? end) {
+  List<Widget> _labelCharts(BuildContext context, _Inputs inputs, Tag tag) {
     final l10n = AppLocalizations.of(context)!;
+    final number = NumberFormat.decimalPattern();
+    final percent = NumberFormat.percentPattern();
     final tagColor = tag.resolvedColor(context);
-    final presentIds = entryIdsWithTag(tagsProvider.entryTags, tag.id!);
-    final presentCount =
-        entries.where((entry) => presentIds.contains(entry.id)).length;
-    final coveragePoints = entries
-        .map((entry) => (
-              date: entry.timeCreate,
-              value: presentIds.contains(entry.id) ? 1.0 : 0.0,
-            ))
-        .toList();
+    final entries = inputs.entries;
+    final summary = labelSummary(
+        inputs.past, inputs.tags.entryTags, tag.id!, inputs.days, inputs.prior);
+    final presentIds = entryIdsWithTag(inputs.tags.entryTags, tag.id!);
+    final tagged = entries.where((e) => presentIds.contains(e.id)).length;
     return [
-      ValueOverTimeChart(
-        fixedStart: start,
-        fixedEnd: end,
-        dataPoints: coveragePoints,
-        hasData: entries.isNotEmpty,
-        yRange: const DynamicYRange(),
-        combine: combineBySum,
+      StatHeadlineCard(accentColor: tagColor, items: [
+        StatHeadlineItem(
+          label: l10n.statsOfDaysLabel,
+          text: percent.format(summary.presentFraction),
+          trend: TrendChip.fromChange(
+              summary.trendPoints, (points) => percent.format(points / 100)),
+        ),
+        StatHeadlineItem(
+            label: l10n.labelPresentLabel,
+            text: number.format(summary.daysPresent)),
+        StatHeadlineItem(
+            label: l10n.labelAbsentLabel,
+            text: number.format(summary.daysAbsent)),
+        StatHeadlineItem(
+            label: l10n.statsLongestStreakTitle,
+            text: number.format(summary.bestStreak)),
+      ]),
+      LabelCalendarCard(
         title: l10n.chartOverTimeTitle(tag.name),
+        days: inputs.days,
+        presentDays: summary.presentDays,
         color: tagColor,
-      ),
-      LabelSummaryCard(
-        tag: tag,
-        presentCount: presentCount,
-        totalCount: entries.length,
       ),
       ValueByDayChart(
         averageValues:
             countByDayOfWeek(entries, (entry) => presentIds.contains(entry.id)),
-        hasData: entries.isNotEmpty,
+        hasData: tagged > 1,
         yRange: const DynamicYRange(),
         title: l10n.chartByDayTitle(tag.name),
         color: tagColor,
       ),
-      ..._moodWith(context, entries, tagsProvider, tag),
-    ];
-  }
-
-  /// Mood on days with and without this tag.
-  List<Widget> _moodWith(BuildContext context, List<Entry> entries,
-      TagsProvider tagsProvider, Tag tag) {
-    final influence = moodWithTag(entries, tagsProvider.entryTags, tag);
-    if (influence == null) return const [];
-    return [
-      StatsCard(
-        title: AppLocalizations.of(context)!.statsMoodOnTagDays(tag.name),
-        child: InfluenceRow(influence: influence),
+      ..._influences(
+        context,
+        inputs,
+        subjectName: tag.name,
+        measureOf: (sample) => sample.labelTagIds.contains(tag.id!) ? 1.0 : 0.0,
+        tagId: tag.id!,
+        minimum: 0,
+        maximum: 1,
+        padAxis: false,
+        scaleLabelBuilder: (value) => Text(percent.format(value)),
       ),
     ];
   }
 }
+
+typedef _Inputs = ({
+  List<Entry> past,
+  List<Entry> entries,
+  StatsDays days,
+  StatsDays? prior,
+  TagsProvider tags,
+});
 
 /// Mood ▾ / a tag's name ▾
 class _SubjectButton extends StatelessWidget {

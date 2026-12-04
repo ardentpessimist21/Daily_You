@@ -6,6 +6,7 @@
 // upstream Daily You 3.11.1: streak card, day heatmap and writing tiles.
 
 import 'package:daily_you/fork/future_entries.dart';
+import 'package:daily_you/fork/stats/day_calendar.dart';
 import 'package:daily_you/fork/stats/explore_pages.dart';
 import 'package:daily_you/fork/stats/stats_cards.dart';
 import 'package:daily_you/fork/stats/stats_counts.dart';
@@ -51,11 +52,7 @@ class WritingPage extends StatelessWidget {
               ),
               const SizedBox(height: 4),
               StatsRangeControls(yearCounts: yearCounts),
-              _DayHeatmap(
-                key: ValueKey(window),
-                summary: summary,
-                firstWeekday: StatsScope.firstWeekday(context),
-              ),
+              _DaysWrittenCard(summary: summary),
               const SizedBox(height: 4),
               _WritingTiles(summary: summary),
             ],
@@ -170,174 +167,37 @@ class _StreakCard extends StatelessWidget {
 
 // ---------------------------------------------------------------- Heatmap
 
-/// "X of Y Days": a square per day, a month a page, swipe back in time.
-class _DayHeatmap extends StatefulWidget {
-  const _DayHeatmap(
-      {super.key, required this.summary, required this.firstWeekday});
+/// "X of Y Days": upstream 3.11.1's day calendar, swipe back in time.
+class _DaysWrittenCard extends StatelessWidget {
+  const _DaysWrittenCard({required this.summary});
 
   final WritingSummary summary;
-  final int firstWeekday;
-
-  @override
-  State<_DayHeatmap> createState() => _DayHeatmapState();
-}
-
-class _DayHeatmapState extends State<_DayHeatmap> {
-  late final List<DateTime> _months;
-  late final PageController _controller;
-  int _page = 0;
-
-  @override
-  void initState() {
-    super.initState();
-    final days = widget.summary.days;
-    _months = [
-      for (var m = DateTime(days.last.year, days.last.month);
-          !m.isBefore(DateTime(days.first.year, days.first.month));
-          m = DateTime(m.year, m.month - 1))
-        m
-    ];
-    _controller = PageController();
-  }
-
-  @override
-  void dispose() {
-    _controller.dispose();
-    super.dispose();
-  }
 
   @override
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context)!;
-    final theme = Theme.of(context);
-    final summary = widget.summary;
-    final locale = TimeManager.currentLocale(context);
-    final month = _months[_page];
-    return StatsCard(
-      title: l10n.statsDaysOfDays(summary.daysWritten, summary.days.dayCount),
-      child: Column(
-        children: [
-          Row(
-            children: [
-              IconButton(
-                icon: const Icon(Icons.chevron_left_rounded),
-                onPressed: _page < _months.length - 1
-                    ? () => _controller.nextPage(
-                        duration: const Duration(milliseconds: 250),
-                        curve: Curves.easeOut)
-                    : null,
-              ),
-              Expanded(
-                child: Text(DateFormat.yMMMM(locale).format(month),
-                    textAlign: TextAlign.center,
-                    style: const TextStyle(fontWeight: FontWeight.w600)),
-              ),
-              IconButton(
-                icon: const Icon(Icons.chevron_right_rounded),
-                onPressed: _page > 0
-                    ? () => _controller.previousPage(
-                        duration: const Duration(milliseconds: 250),
-                        curve: Curves.easeOut)
-                    : null,
-              ),
-            ],
-          ),
-          Row(
-            children: [
-              for (var i = 0; i < 7; i++)
-                Expanded(
-                  child: Text(
-                    DateFormat.E(locale)
-                        .format(DateTime(
-                            2024, 1, ((widget.firstWeekday - 1 + i) % 7) + 1))
-                        .characters
-                        .first,
-                    textAlign: TextAlign.center,
-                    style: TextStyle(
-                        fontSize: 11,
-                        color: theme.colorScheme.onSurfaceVariant),
-                  ),
-                ),
-            ],
-          ),
-          const SizedBox(height: 4),
-          SizedBox(
-            height: 6 * 34,
-            child: PageView.builder(
-              controller: _controller,
-              reverse: true,
-              itemCount: _months.length,
-              onPageChanged: (page) => setState(() => _page = page),
-              itemBuilder: (context, index) => _MonthGrid(
-                month: _months[index],
-                firstWeekday: widget.firstWeekday,
-                summary: summary,
+    return Card.filled(
+      key: const ValueKey('writing-days-card'),
+      margin: const EdgeInsets.symmetric(vertical: 4),
+      color: Theme.of(context).colorScheme.surfaceContainerLow,
+      child: Padding(
+        padding: const EdgeInsets.fromLTRB(14, 12, 14, 14),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Center(
+              child: Text(
+                l10n.statsDaysOfDays(
+                    summary.daysWritten, summary.days.dayCount),
+                style:
+                    const TextStyle(fontSize: 18, fontWeight: FontWeight.bold),
               ),
             ),
-          ),
-        ],
+            const SizedBox(height: 12),
+            DayCalendar(days: summary.days, filledDays: summary.writtenDays),
+          ],
+        ),
       ),
-    );
-  }
-}
-
-class _MonthGrid extends StatelessWidget {
-  const _MonthGrid(
-      {required this.month, required this.firstWeekday, required this.summary});
-
-  final DateTime month;
-  final int firstWeekday;
-  final WritingSummary summary;
-
-  @override
-  Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    final accent = theme.colorScheme.primary;
-    final lead = (month.weekday - firstWeekday + 7) % 7;
-    final length = DateUtils.getDaysInMonth(month.year, month.month);
-    final today = DateUtils.dateOnly(DateTime.now());
-    return Column(
-      children: [
-        for (var week = 0; week < 6; week++)
-          Expanded(
-            child: Row(
-              children: [
-                for (var col = 0; col < 7; col++)
-                  Expanded(
-                    child: Builder(builder: (context) {
-                      final n = week * 7 + col - lead + 1;
-                      if (n < 1 || n > length) return const SizedBox();
-                      final day = DateTime(month.year, month.month, n);
-                      final inRange = !day.isBefore(summary.days.first) &&
-                          !day.isAfter(summary.days.last);
-                      final written = summary.writtenDays.contains(day);
-                      return Padding(
-                        padding: const EdgeInsets.all(2.5),
-                        child: InkWell(
-                          borderRadius: BorderRadius.circular(6),
-                          onTap: written ? () => openDay(context, day) : null,
-                          child: Container(
-                            decoration: BoxDecoration(
-                              borderRadius: BorderRadius.circular(6),
-                              color: written
-                                  ? accent
-                                  : theme.colorScheme.surfaceContainerHighest
-                                      .withValues(alpha: inRange ? 1 : 0.35),
-                              border: day == today
-                                  ? Border.all(
-                                      color: theme.colorScheme.onSurface,
-                                      width: 2)
-                                  : null,
-                            ),
-                          ),
-                        ),
-                      );
-                    }),
-                  ),
-              ],
-            ),
-          ),
-      ],
     );
   }
 }

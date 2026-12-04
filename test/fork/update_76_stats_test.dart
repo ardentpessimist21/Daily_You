@@ -116,13 +116,25 @@ void main() {
       expect(days.length, 7);
     });
 
-    test('Influences: a clear tag shows, a mixed one does not', () {
+    test('Influences follow upstream: tagged logs, strongest first', () {
       _fill();
       final found = moodInfluences(EntriesProvider.instance.entries,
           TagsProvider.instance.entryTags, TagsProvider.instance.tags);
-      expect(found.map((i) => i.tag.name), contains('Gym'));
-      expect(found.firstWhere((i) => i.tag.name == 'Gym').swing, 3);
-      expect(found.map((i) => i.tag.name), isNot(contains('Work')));
+      expect(found.map((i) => i.tag.name), ['Gym', 'Work']);
+      expect(found.first.swing, 3);
+      expect(found.last.swing, lessThan(0));
+    });
+
+    test('Influences need 8 logs each side', () {
+      final today = DateTime(2026, 11, 1);
+      final entries = [
+        for (var i = 1; i <= 10; i++)
+          _entry(i, today.add(Duration(days: i)), mood: i <= 5 ? 2 : -2)
+      ];
+      final uses = [for (var i = 1; i <= 10; i++) _use(i <= 5 ? 1 : 2, i)];
+      expect(
+          moodInfluences(entries, uses, [_tag(1, 'Gym'), _tag(2, 'Work')]),
+          isEmpty);
     });
 
     test('Most used ranks by days used', () {
@@ -187,6 +199,7 @@ void main() {
       await tester.pumpAndSettle();
       expect(find.byType(WritingPage), findsOneWidget);
       expect(find.text('Day Streak'), findsOneWidget);
+      expect(find.byKey(const ValueKey('writing-days-card')), findsOneWidget);
       expect(find.byKey(const ValueKey('writing-tile-longest')), findsOneWidget);
     });
 
@@ -198,7 +211,8 @@ void main() {
       expect(find.byType(SubjectStatsPage), findsOneWidget);
       await tester.scrollUntilVisible(find.text('Influences Mood'), 300,
           scrollable: find.byType(Scrollable).last);
-      expect(find.text('lifts mood'), findsOneWidget);
+      expect(find.text('Present'), findsOneWidget);
+      expect(find.byKey(const ValueKey('influence-1')), findsOneWidget);
     });
 
     _page('a tile opens that tag\'s page', (tester) async {
@@ -208,6 +222,10 @@ void main() {
       await tester.pumpAndSettle();
       expect(find.byType(SubjectStatsPage), findsOneWidget);
       expect(find.text('Work'), findsWidgets);
+      expect(find.byKey(const ValueKey('stat-headline')), findsOneWidget);
+      expect(find.text('of Days'), findsOneWidget);
+      expect(find.text('Longest Streak'), findsOneWidget);
+      expect(find.byKey(const ValueKey('label-calendar')), findsOneWidget);
     });
 
     _page('a year picked on one page holds on the others',
