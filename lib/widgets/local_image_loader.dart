@@ -8,6 +8,7 @@ import 'package:daily_you/database/attachment_storage.dart';
 import 'package:daily_you/fork/picture_memory.dart';
 import 'package:daily_you/widgets/local_image_cache.dart';
 import 'package:flutter/foundation.dart';
+import 'package:flutter/scheduler.dart';
 import 'package:material_ui/material_ui.dart';
 
 class LocalImageLoader extends StatefulWidget {
@@ -36,13 +37,31 @@ class _LocalImageLoaderState extends State<LocalImageLoader> {
   @override
   void initState() {
     super.initState();
-    _load();
+    PictureMemory.released.addListener(_onReleased);
+    // After the first frame, when the scroll speed is known
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted) _load();
+    });
   }
 
   @override
   void dispose() {
+    PictureMemory.released.removeListener(_onReleased);
     _waitForResize?.cancel();
     super.dispose();
+  }
+
+  /// 3.7.0.78: out of sight, let go of the photo; back on screen, load it
+  /// again (from the small copy, so it's quick).
+  void _onReleased() {
+    if (!mounted) return;
+    if (PictureMemory.released.value) {
+      _waitForResize?.cancel();
+      _waitForResize = null;
+      if (_bytes != null) setState(() => _bytes = null);
+    } else if (_bytes == null && !_imageNotFound) {
+      _load();
+    }
   }
 
   @override
@@ -63,6 +82,16 @@ class _LocalImageLoaderState extends State<LocalImageLoader> {
   Future<void> _load() async {
     _waitForResize?.cancel();
     _waitForResize = null;
+    // 3.7.0.78: nothing new while out of sight
+    if (PictureMemory.released.value) return;
+    // Flying past in a fast scroll: wait until it slows down, like
+    // Flutter's own images (ScrollAwareImageProvider)
+    if (Scrollable.recommendDeferredLoadingForContext(context)) {
+      SchedulerBinding.instance.scheduleFrameCallback((_) {
+        if (mounted) scheduleMicrotask(_load);
+      });
+      return;
+    }
     final path = widget.imagePath;
     final size = widget.cacheSize;
     final key = LocalImageCache.keyFor(path, size);
@@ -93,6 +122,12 @@ class _LocalImageLoaderState extends State<LocalImageLoader> {
       await waiting.cancel();
     }
     if (mounted) {
+      // Finished after the app left the screen: don't keep it
+      if (PictureMemory.released.value) {
+        _waitForResize?.cancel();
+        _waitForResize = null;
+        return;
+      }
       if (bytes != null) {
         setState(() => _bytes = bytes);
       } else {

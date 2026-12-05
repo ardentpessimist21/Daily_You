@@ -11,6 +11,7 @@
 // memory is low), picture tiles drop their picture and the caches are
 // emptied. Coming back redraws them from the small copies on disk.
 
+import 'dart:async';
 import 'dart:io';
 
 import 'package:daily_you/widgets/local_image_cache.dart';
@@ -61,6 +62,13 @@ class PictureMemory with WidgetsBindingObserver {
     // Frames stop once hidden: build one anyway so the tiles let go
     WidgetsBinding.instance.scheduleForcedFrame();
     _clearCaches();
+    // 3.7.0.78: photos still loading when the app left (a fast scroll,
+    // then Home) finish afterwards; clear again once they have
+    for (final delay in const [Duration(seconds: 2), Duration(seconds: 10)]) {
+      Timer(delay, () {
+        if (released.value) _clearCaches();
+      });
+    }
   }
 
   void _clearCaches() {
