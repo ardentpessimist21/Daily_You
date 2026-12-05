@@ -4,6 +4,9 @@
 
 import 'dart:convert';
 
+import 'dart:io';
+import 'package:path_provider/path_provider.dart';
+import 'package:path/path.dart' as p;
 import 'package:daily_you/database/app_database.dart';
 import 'package:daily_you/database/entry_store.dart';
 import 'package:daily_you/fork/locations.dart';
@@ -175,12 +178,39 @@ class QuickEntryService {
   /// Tells the main app (another engine) to reload its entries, and writes
   /// the external copy now rather than after the usual one-second wait.
   static Future<void> markChanged() async {
+    final revision = DateTime.now().microsecondsSinceEpoch;
+    // 3.7.0.78: also as a file. Since 77 the sheet runs in its own process,
+    // and Android doesn't pass shared preferences between running
+    // processes, so the main app missed the change (a photo added from
+    // the sheet was missing after "Open in app")
+    try {
+      await (await revisionFile()).writeAsString('$revision', flush: true);
+    } catch (error, stackTrace) {
+      _logger.warning('Could not write the change file', error, stackTrace);
+    }
     try {
       final prefs = await SharedPreferences.getInstance();
-      await prefs.setInt(revisionKey, DateTime.now().microsecondsSinceEpoch);
+      await prefs.setInt(revisionKey, revision);
     } catch (error, stackTrace) {
       _logger.warning('Could not mark the change', error, stackTrace);
     }
+  }
+
+  static Future<File> revisionFile() async => File(p.join(
+      (await getApplicationSupportDirectory()).path, 'quick_entry_revision'));
+
+  /// The last change from any process: the file, else the preference.
+  static Future<int?> readRevision() async {
+    try {
+      final file = await revisionFile();
+      if (await file.exists()) {
+        final value = int.tryParse((await file.readAsString()).trim());
+        if (value != null) return value;
+      }
+    } catch (_) {}
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.reload();
+    return prefs.getInt(revisionKey);
   }
 
   static Future<void> flushExternalCopy() async {

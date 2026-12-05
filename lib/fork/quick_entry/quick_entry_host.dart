@@ -14,7 +14,6 @@ import 'package:daily_you/providers/tags_provider.dart';
 import 'package:flutter/services.dart';
 import 'package:logging/logging.dart';
 import 'package:material_ui/material_ui.dart';
-import 'package:shared_preferences/shared_preferences.dart';
 
 /// The main app's side of Quick entry (Update Q):
 /// - reloads entries saved from the quick-entry sheet or the notification
@@ -46,9 +45,7 @@ class QuickEntryHost with WidgetsBindingObserver {
     if (!_supported || _started) return;
     _started = true;
 
-    final prefs = await SharedPreferences.getInstance();
-    await prefs.reload();
-    _seenRevision = prefs.getInt(QuickEntryService.revisionKey);
+    _seenRevision = await QuickEntryService.readRevision();
 
     WidgetsBinding.instance.addObserver(this);
     EntriesProvider.instance.addListener(_scheduleNotificationRefresh);
@@ -77,9 +74,7 @@ class QuickEntryHost with WidgetsBindingObserver {
   /// Reloads entries and tags when a quick entry was saved elsewhere.
   Future<void> reloadIfChanged() async {
     try {
-      final prefs = await SharedPreferences.getInstance();
-      await prefs.reload();
-      final revision = prefs.getInt(QuickEntryService.revisionKey);
+      final revision = await QuickEntryService.readRevision();
       if (revision == _seenRevision) return;
       _seenRevision = revision;
       await EntryStore.instance.load();
@@ -95,8 +90,7 @@ class QuickEntryHost with WidgetsBindingObserver {
     try {
       final result = await QuickEntryService.saveWaitingReplies();
       if (result != null) {
-        final prefs = await SharedPreferences.getInstance();
-        _seenRevision = prefs.getInt(QuickEntryService.revisionKey);
+        _seenRevision = await QuickEntryService.readRevision();
       }
     } catch (error, stackTrace) {
       _logger.warning('Saving waiting replies failed', error, stackTrace);
