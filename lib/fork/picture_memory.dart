@@ -15,6 +15,7 @@ import 'dart:async';
 import 'dart:io';
 
 import 'package:daily_you/widgets/local_image_cache.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart';
 
 class PictureMemory with WidgetsBindingObserver {
@@ -66,8 +67,22 @@ class PictureMemory with WidgetsBindingObserver {
     // then Home) finish afterwards; clear again once they have
     for (final delay in const [Duration(seconds: 2), Duration(seconds: 10)]) {
       Timer(delay, () {
-        if (released.value) _clearCaches();
+        if (!released.value) return;
+        _clearCaches();
+        _trim();
       });
+    }
+  }
+
+  static const _channel = MethodChannel('daily_you/memory');
+
+  /// Asks Flutter to tidy up now (Dart's clean-up and the graphics cache),
+  /// so photos no longer shown give their graphics memory back.
+  Future<void> _trim() async {
+    try {
+      await _channel.invokeMethod<void>('trim');
+    } catch (_) {
+      // Not on Android, or in tests
     }
   }
 

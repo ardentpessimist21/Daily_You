@@ -23,6 +23,19 @@ class MainActivity: FlutterFragmentActivity() {
 
   override fun configureFlutterEngine(flutterEngine: FlutterEngine) {
     super.configureFlutterEngine(flutterEngine)
+    // 3.7.0.78: out of sight, the app asks Flutter for the clean-up it
+    // normally only gets when the phone runs low. Photos no longer shown
+    // keep their graphics memory until that runs, and a phone with plenty
+    // of RAM never asks (a fast photo scroll then Home left 800 MB).
+    MethodChannel(flutterEngine.dartExecutor.binaryMessenger, "daily_you/memory")
+      .setMethodCallHandler { call, result ->
+        if (call.method == "trim") {
+          flutterEngine.dartExecutor.notifyLowMemoryWarning()
+          result.success(null)
+        } else {
+          result.notImplemented()
+        }
+      }
     quickEntryChannel = MethodChannel(flutterEngine.dartExecutor.binaryMessenger, QuickEntry.HOST_CHANNEL)
       .also { it.setMethodCallHandler { call, result ->
         when (call.method) {

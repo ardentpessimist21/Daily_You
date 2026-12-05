@@ -7,7 +7,7 @@ import 'dart:convert';
 
 import 'package:daily_you/widgets/local_image_cache.dart';
 import 'package:daily_you/widgets/local_image_loader.dart';
-import 'package:flutter/widgets.dart';
+import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_test/flutter_test.dart';
 
@@ -29,9 +29,17 @@ void main() {
     expect(PictureMemory.released.value, isTrue);
     expect(PaintingBinding.instance.imageCache.currentSize, 0);
 
-    // Cleared again after 2 and 10 seconds, for photos still loading
+    // Cleared again after 2 and 10 seconds, for photos still loading, and
+    // each time Flutter is asked to tidy up
+    final trims = <String>[];
+    tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(
+        const MethodChannel('daily_you/memory'), (call) async {
+      trims.add(call.method);
+      return null;
+    });
     await tester.pump(const Duration(seconds: 11));
     expect(PaintingBinding.instance.imageCache.currentSize, 0);
+    expect(trims, ['trim', 'trim']);
 
     tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.inactive);
     tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
