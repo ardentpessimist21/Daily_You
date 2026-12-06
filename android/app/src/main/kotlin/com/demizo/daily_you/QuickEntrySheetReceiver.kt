@@ -6,9 +6,12 @@ import android.content.Intent
 
 /**
  * 3.7.0.77: the quick-entry window runs in its own process (":quick") so
- * closing it gives all its memory back. This receiver runs in the main
- * process, where the floating button and the notification's settings live,
- * and passes on what the window did.
+ * closing it gives all its memory back.
+ *
+ * 3.7.0.79: the button's and notification's settings are now shared between
+ * processes, so the window records what it did itself ([send] runs right
+ * there) instead of waking another process. The receiver stays for any
+ * broadcast already on its way during an update.
  */
 class QuickEntrySheetReceiver : BroadcastReceiver() {
     companion object {
@@ -18,25 +21,22 @@ class QuickEntrySheetReceiver : BroadcastReceiver() {
         private const val EXTRA_LAST_LABEL = "lastLabel"
 
         fun send(context: Context, action: String, lastLabel: String? = null) {
-            context.sendBroadcast(
-                Intent(context, QuickEntrySheetReceiver::class.java)
-                    .setAction(action)
-                    .putExtra(EXTRA_LAST_LABEL, lastLabel)
-            )
+            val app = context.applicationContext
+            when (action) {
+                ACTION_OPEN -> FloatingButton.setSheetOpen(app, true)
+                ACTION_CLOSED -> FloatingButton.setSheetOpen(app, false)
+                ACTION_SAVED -> QuickEntryNotifier.afterSave(app, lastLabel, null)
+            }
         }
     }
 
     override fun onReceive(context: Context, intent: Intent) {
-        val app = context.applicationContext
-        when (intent.action) {
-            ACTION_OPEN -> {
-                FloatingButtonService.sheetOpen = true
-            }
-            ACTION_CLOSED -> {
-                FloatingButtonService.sheetOpen = false
-            }
-            ACTION_SAVED ->
-                QuickEntryNotifier.afterSave(app, intent.getStringExtra(EXTRA_LAST_LABEL), null)
+        val action = intent.action ?: return
+        // Old-style broadcast: the sender's process is gone or unknown, so
+        // only "closed" and "saved" are safe to act on here
+        when (action) {
+            ACTION_SAVED -> send(context, action, intent.getStringExtra(EXTRA_LAST_LABEL))
+            ACTION_CLOSED -> FloatingButton.notifyRefresh(context.applicationContext)
         }
     }
 }

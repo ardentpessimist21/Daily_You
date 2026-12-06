@@ -33,8 +33,9 @@ object QuickEntryNotifier {
     private const val LAST_LABEL = "lastLabel"
     private const val LAST_DAY = "lastDay"
 
-    private fun prefs(context: Context) =
-        context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+    // 3.7.0.79: read by the app, the quick-entry window and the floating
+    // button, each in its own process
+    private fun prefs(context: Context) = SharedStore.get(context, PREFS)
 
     private fun today(): String = SimpleDateFormat("yyyy-MM-dd", Locale.US).format(Date())
 

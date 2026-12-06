@@ -121,6 +121,7 @@
              tells the main process when it opens, closes and saves -->
         <receiver
             android:name=".QuickEntrySheetReceiver"
+            android:process=":float"
             android:exported="false"/>
         <receiver
             android:name=".QuickEntryBootReceiver"
@@ -141,9 +142,11 @@
                 android:name="android.appwidget.provider"
                 android:resource="@xml/quick_entry_widget_info"/>
         </receiver>
-        <!-- Update F: the floating button -->
+        <!-- Update F: the floating button. 3.7.0.79: in its own small process,
+             so the main app can be freed while the button stays -->
         <service
             android:name=".FloatingButtonService"
+            android:process=":float"
             android:exported="false"
             android:foregroundServiceType="specialUse">
             <property
@@ -152,6 +155,7 @@
         </service>
         <receiver
             android:name=".FloatingActionReceiver"
+            android:process=":float"
             android:exported="false"/>
         <service
             android:name=".QuickEntryTileService"

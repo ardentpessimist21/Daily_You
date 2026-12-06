@@ -77,11 +77,13 @@ class MainActivity: FlutterFragmentActivity() {
   // The floating button hides while Daily You itself is showing
   override fun onResume() {
     super.onResume()
-    FloatingButtonService.hostVisible = true
+    // 3.7.0.79: the button is in its own process, so this goes through
+    // the shared settings file
+    FloatingButton.setHostVisible(this, true)
   }
 
   override fun onPause() {
-    FloatingButtonService.hostVisible = false
+    FloatingButton.setHostVisible(this, false)
     super.onPause()
   }
 

@@ -50,6 +50,12 @@ import kotlin.math.hypot
  *
  * Android only keeps it alive with a notification, so it runs as a foreground
  * service showing the pinned quick-entry notification.
+ *
+ * 3.7.0.79: it runs in its own small process (":float"). Before, it kept the
+ * whole app (journal, pictures) in memory for as long as the button was on;
+ * now Android can free the app as usual and only this stays. Whether Daily
+ * You or the quick-entry window is showing comes from [FloatingButton]'s
+ * shared settings, and the other processes send [FloatingButton.ACTION_REFRESH].
  */
 class FloatingButtonService : Service() {
 
@@ -58,22 +64,6 @@ class FloatingButtonService : Service() {
         @Volatile
         var instance: FloatingButtonService? = null
             private set
-
-        /** Daily You's own screens are showing (the button hides). */
-        @Volatile
-        var hostVisible = false
-            set(value) {
-                field = value
-                instance?.let { it.handler.post { it.refresh() } }
-            }
-
-        /** The quick-entry sheet is open (the button hides). */
-        @Volatile
-        var sheetOpen = false
-            set(value) {
-                field = value
-                instance?.let { it.handler.post { it.refresh() } }
-            }
 
         private const val BUTTON_DP = 52
     }
@@ -122,6 +112,13 @@ class FloatingButtonService : Service() {
         }
     }
 
+    /** From the app and the quick-entry window, in their own processes. */
+    private val pokes = object : BroadcastReceiver() {
+        override fun onReceive(context: Context, intent: Intent) {
+            if (intent.action == FloatingButton.ACTION_REFRESH) refresh()
+        }
+    }
+
     // Lifecycle
 
     override fun onBind(intent: Intent?): IBinder? = null
@@ -137,6 +134,10 @@ class FloatingButtonService : Service() {
             addAction(NotificationManager.ACTION_INTERRUPTION_FILTER_CHANGED)
         }
         ContextCompat.registerReceiver(this, events, filter, ContextCompat.RECEIVER_EXPORTED)
+        ContextCompat.registerReceiver(
+            this, pokes, IntentFilter(FloatingButton.ACTION_REFRESH),
+            ContextCompat.RECEIVER_NOT_EXPORTED
+        )
         readDnd()
     }
 
@@ -155,6 +156,10 @@ class FloatingButtonService : Service() {
         handler.removeCallbacksAndMessages(null)
         try {
             unregisterReceiver(events)
+        } catch (_: Exception) {
+        }
+        try {
+            unregisterReceiver(pokes)
         } catch (_: Exception) {
         }
         removeTarget()
@@ -202,7 +207,7 @@ class FloatingButtonService : Service() {
         if (!FloatingButton.isEnabled(this)) return false
         if (FloatingButton.isUserHidden(this)) return false
         if (dndOn && FloatingButton.hideDuringDnd(this)) return false
-        if (hostVisible || sheetOpen) return false
+        if (FloatingButton.hostVisible(this) || FloatingButton.sheetOpen(this)) return false
         return true
     }
 

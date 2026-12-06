@@ -4,6 +4,7 @@
 
 package com.demizo.daily_you
 
+import android.app.ActivityManager
 import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
@@ -21,9 +22,15 @@ import java.util.Random
  *
  * Settings come from Settings › Journal › Quick entry (lib/fork/quick_entry/
  * quick_entry_settings.dart) through [apply].
+ *
+ * 3.7.0.79: the button runs in its own process (":float") so the main app
+ * can be freed by Android while the button stays. Its settings and state
+ * live in a [SharedStore] file every process reads fresh, and the other
+ * processes poke it with [ACTION_REFRESH] after a change.
  */
 object FloatingButton {
     const val ACTION_SHOW = "com.demizo.daily_you.FLOATING_SHOW"
+    const val ACTION_REFRESH = "com.demizo.daily_you.FLOATING_REFRESH"
 
     private const val PREFS = "daily_you_floating_button"
 
@@ -50,12 +57,57 @@ object FloatingButton {
     private const val PLAN = "plan"
     private const val PLAN_DONE = "planDone"
 
+    // Which process is showing a Daily You screen (0 = none). Kept as a
+    // process id, so a process that ended without saying so doesn't keep
+    // the button hidden.
+    private const val HOST_PID = "hostPid"
+    private const val SHEET_PID = "sheetPid"
+
     /** Nudges are at least this far apart. */
     const val MIN_GAP_MINUTES = 30
     const val MAX_TIMES = 10
 
-    fun prefs(context: Context): SharedPreferences =
-        context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+    fun prefs(context: Context): SharedPreferences = SharedStore.get(context, PREFS)
+
+    /** Tells the button (in its own process) to look at its settings again. */
+    fun notifyRefresh(context: Context) {
+        context.sendBroadcast(Intent(ACTION_REFRESH).setPackage(context.packageName))
+    }
+
+    // Daily You showing (the button hides)
+
+    /** The main app's screen came up or went away. */
+    fun setHostVisible(context: Context, visible: Boolean) {
+        setPid(context, HOST_PID, visible)
+    }
+
+    /** The quick-entry window opened or closed. */
+    fun setSheetOpen(context: Context, open: Boolean) {
+        setPid(context, SHEET_PID, open)
+    }
+
+    private fun setPid(context: Context, key: String, on: Boolean) {
+        val pid = android.os.Process.myPid()
+        val prefs = prefs(context)
+        if (on) {
+            prefs.edit().putInt(key, pid).apply()
+        } else if (prefs.getInt(key, 0) == pid) {
+            // Only clear our own: another window may have taken over
+            prefs.edit().putInt(key, 0).apply()
+        } else {
+            return
+        }
+        notifyRefresh(context)
+    }
+
+    fun hostVisible(context: Context) = pidAlive(context, prefs(context).getInt(HOST_PID, 0))
+    fun sheetOpen(context: Context) = pidAlive(context, prefs(context).getInt(SHEET_PID, 0))
+
+    private fun pidAlive(context: Context, pid: Int): Boolean {
+        if (pid == 0) return false
+        val manager = context.getSystemService(Context.ACTIVITY_SERVICE) as? ActivityManager ?: return false
+        return manager.runningAppProcesses?.any { it.pid == pid } == true
+    }
 
     fun isEnabled(context: Context) = prefs(context).getBoolean(ENABLED, false)
     fun isUserHidden(context: Context) = prefs(context).getBoolean(USER_HIDDEN, false)
