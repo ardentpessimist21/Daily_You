@@ -234,6 +234,11 @@ class ProfilePhotos {
 
   /// Cuts [crop] out of the original (turned [turns] times) at [outW]×[outH],
   /// using the engine's decoder so photo orientation matches what was shown.
+  @visibleForTesting
+  static Future<Uint8List?> renderForTest(
+          String path, Rect crop, int turns, int outW, int outH) async =>
+      (await _render(path, crop, turns, outW, outH))?.jpg;
+
   static Future<_Rendered?> _render(
       String path, Rect crop, int turns, int outW, int outH) async {
     try {
@@ -623,10 +628,9 @@ class _CropOverlay extends CustomPainter {
     } else {
       hole.addRect(frame);
     }
-    final shade = Path()
-      ..fillType = PathFillType.evenOdd
-      ..addRect(Offset.zero & size)
-      ..addPath(hole, Offset.zero);
+    // Everything outside the frame is dimmed
+    final shade = Path.combine(
+        PathOperation.difference, Path()..addRect(Offset.zero & size), hole);
     canvas.drawPath(
         shade, Paint()..color = Colors.black.withValues(alpha: 0.6));
     canvas.drawPath(

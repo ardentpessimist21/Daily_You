@@ -484,26 +484,32 @@ class _Avatar extends StatelessWidget {
     final scheme = Theme.of(context).colorScheme;
     final dpr = MediaQuery.devicePixelRatioOf(context);
     final file = ProfilePhotos.fileFor(ProfilePhotoKind.picture);
+    // White ring, then the photo clipped to its own circle inside it.
+    // (Clipping the bordered box itself left crescents at the edges.)
     return Container(
       width: size,
       height: size,
-      decoration: BoxDecoration(
-        shape: BoxShape.circle,
-        border: Border.all(color: const Color(0xFFF6F1F4), width: border),
-        color: scheme.primaryContainer,
+      padding: EdgeInsets.all(border),
+      decoration:
+          const BoxDecoration(shape: BoxShape.circle, color: Color(0xFFF6F1F4)),
+      child: ClipOval(
+        child: SizedBox.expand(
+          child: file != null
+              ? Image.file(
+                  file,
+                  key: ValueKey(file.path),
+                  fit: BoxFit.cover,
+                  cacheWidth:
+                      math.min(ProfilePhotos.pictureSize, (size * dpr).round()),
+                  gaplessPlayback: true,
+                )
+              : ColoredBox(
+                  color: scheme.primaryContainer,
+                  child: Icon(Icons.person_rounded,
+                      size: size * 0.55, color: scheme.onPrimaryContainer),
+                ),
+        ),
       ),
-      clipBehavior: Clip.antiAlias,
-      child: file != null
-          ? Image.file(
-              file,
-              key: ValueKey(file.path),
-              fit: BoxFit.cover,
-              cacheWidth:
-                  math.min(ProfilePhotos.pictureSize, (size * dpr).round()),
-              gaplessPlayback: true,
-            )
-          : Icon(Icons.person_rounded,
-              size: size * 0.55, color: scheme.onPrimaryContainer),
     );
   }
 }
