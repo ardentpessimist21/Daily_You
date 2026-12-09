@@ -1,0 +1,620 @@
+// Copyright (C) 2026 Demizo and contributors
+// SPDX-License-Identifier: GPL-3.0-only
+// Additional terms under GPLv3 section 7 apply; see ADDITIONAL_TERMS.md.
+
+import 'dart:io';
+import 'dart:math' as math;
+
+import 'package:daily_you/config_provider.dart';
+import 'package:daily_you/fork/flashback_styles.dart';
+import 'package:daily_you/fork/home_greeting.dart';
+import 'package:daily_you/fork/profile_photos.dart';
+import 'package:daily_you/fork/sync_copies_page.dart';
+import 'package:daily_you/fork/sync_watch.dart';
+import 'package:daily_you/l10n/generated/app_localizations.dart';
+import 'package:daily_you/layouts/mobile_scaffold.dart';
+import 'package:daily_you/models/entry.dart';
+import 'package:daily_you/providers/entries_provider.dart';
+import 'package:daily_you/stats/streaks.dart';
+import 'package:daily_you/widgets/vertical_calendar.dart';
+import 'package:flutter/services.dart';
+import 'package:intl/intl.dart';
+import 'package:material_ui/material_ui.dart';
+import 'package:provider/provider.dart';
+
+/// 3.7.0.80: Home's profile header. Cover photo, picture, name, greeting and
+/// Streak / Great Days / Logs; folds into the greeting bar as the calendar
+/// is dragged up, following the finger and snapping open or shut.
+class ProfileHeader extends StatefulWidget {
+  const ProfileHeader({
+    super.key,
+    required this.expandedHeight,
+    required this.compact,
+  });
+
+  /// Full height when open, status bar included.
+  final double expandedHeight;
+
+  /// Picture beside the name instead of above it, when space is short.
+  final bool compact;
+
+  /// 1 open, 0 folded into the greeting bar.
+  static final ValueNotifier<double> progress = ValueNotifier(1);
+
+  /// Whether it's open at all (progress above 0), for widgets that only
+  /// care when that flips, like the calendar's scroll lock.
+  static final ValueNotifier<bool> openState = () {
+    final notifier = ValueNotifier(true);
+    progress.addListener(() => notifier.value = progress.value > 0);
+    return notifier;
+  }();
+
+  static _ProfileHeaderState? _state;
+
+  /// Height of the folded bar below the status bar.
+  static const double barHeight = kToolbarHeight;
+
+  /// On, and on the phone-sized layout (the Windows app uses it too).
+  static bool shown(BuildContext context) =>
+      Provider.of<ConfigProvider>(context).get(Settings.profileHeaderEnabled) &&
+      MediaQuery.sizeOf(context).width < 600;
+
+  static bool get isFolded => progress.value < 0.001;
+
+  /// A fresh start or an unlock always opens it.
+  static void resetOpen() => progress.value = 1;
+
+  static void open() {
+    final state = _state;
+    if (state != null) {
+      state._animateTo(1);
+    } else {
+      progress.value = 1;
+    }
+  }
+
+  /// Tapping Home again or Back: opens the folded header when the calendar
+  /// already shows the present month. True when it opened.
+  static bool openIfAtNow() {
+    if (!ConfigProvider.instance.get(Settings.profileHeaderEnabled) ||
+        _state == null ||
+        !isFolded ||
+        !VerticalCalendar.homeIsAtNow()) {
+      return false;
+    }
+    open();
+    return true;
+  }
+
+  /// Drags from the calendar below while the header is open.
+  static void dragBy(double dy) => _state?._dragBy(dy);
+  static void dragEnd(double velocity) => _state?._dragEnd(velocity);
+
+  @override
+  State<ProfileHeader> createState() => _ProfileHeaderState();
+}
+
+class _ProfileHeaderState extends State<ProfileHeader>
+    with SingleTickerProviderStateMixin {
+  late final AnimationController _controller = AnimationController(
+    vsync: this,
+    value: ProfileHeader.progress.value,
+    duration: const Duration(milliseconds: 260),
+  )..addListener(() => ProfileHeader.progress.value = _controller.value);
+
+  @override
+  void initState() {
+    super.initState();
+    ProfileHeader._state = this;
+    ProfilePhotos.init();
+    ProfileHeader.progress.addListener(_syncFromOutside);
+  }
+
+  @override
+  void dispose() {
+    ProfileHeader.progress.removeListener(_syncFromOutside);
+    if (ProfileHeader._state == this) ProfileHeader._state = null;
+    _controller.dispose();
+    super.dispose();
+  }
+
+  // resetOpen() while built: follow it without animating
+  void _syncFromOutside() {
+    if (!_controller.isAnimating &&
+        (_controller.value - ProfileHeader.progress.value).abs() > 0.0001) {
+      _controller.value = ProfileHeader.progress.value;
+    }
+  }
+
+  double get _range {
+    final top = MediaQuery.paddingOf(context).top;
+    return math.max(
+        1, widget.expandedHeight - top - ProfileHeader.barHeight - 3);
+  }
+
+  void _dragBy(double dy) {
+    _controller.stop();
+    _controller.value = (_controller.value + dy / _range).clamp(0.0, 1.0);
+  }
+
+  void _dragEnd(double velocity) {
+    final double target;
+    if (velocity < -300) {
+      target = 0;
+    } else if (velocity > 300) {
+      target = 1;
+    } else {
+      target = _controller.value >= 0.5 ? 1 : 0;
+    }
+    _animateTo(target);
+  }
+
+  void _animateTo(double target) {
+    if (!mounted) return;
+    _controller.animateTo(target, curve: Curves.easeOutCubic);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return ValueListenableBuilder<int>(
+      valueListenable: ProfilePhotos.revision,
+      builder: (context, _, __) => AnimatedBuilder(
+        animation: _controller,
+        builder: (context, _) => _buildAt(context, _controller.value),
+      ),
+    );
+  }
+
+  Widget _buildAt(BuildContext context, double t) {
+    final theme = Theme.of(context);
+    final top = MediaQuery.paddingOf(context).top;
+    final bar = top + ProfileHeader.barHeight;
+    final height = bar + (widget.expandedHeight - bar) * t;
+
+    final cover = ProfilePhotos.fileFor(ProfilePhotoKind.cover);
+    final coverInfo = ProfilePhotos.info(ProfilePhotoKind.cover);
+    final lightLeft = cover != null && (coverInfo?.lightTopLeft ?? false);
+    final lightRight = cover != null && (coverInfo?.lightTopRight ?? false);
+
+    final openOpacity = Curves.easeIn.transform(t);
+    final barOpacity = ((0.5 - t) / 0.5).clamp(0.0, 1.0);
+
+    final statusStyle = t > 0.5
+        ? (lightLeft && lightRight
+            ? SystemUiOverlayStyle.dark
+            : SystemUiOverlayStyle.light)
+        : (theme.brightness == Brightness.dark
+            ? SystemUiOverlayStyle.light
+            : SystemUiOverlayStyle.dark);
+
+    return AnnotatedRegion<SystemUiOverlayStyle>(
+      value: statusStyle.copyWith(statusBarColor: Colors.transparent),
+      child: GestureDetector(
+        behavior: HitTestBehavior.opaque,
+        onVerticalDragUpdate: (d) => _dragBy(d.delta.dy),
+        onVerticalDragEnd: (d) => _dragEnd(d.primaryVelocity ?? 0),
+        child: SizedBox(
+          height: height,
+          child: ClipRect(
+            child: Stack(
+              children: [
+                Positioned.fill(
+                    child: ColoredBox(color: theme.colorScheme.surface)),
+                if (t > 0)
+                  Positioned.fill(
+                    child: Opacity(
+                      opacity: openOpacity,
+                      child: _Cover(file: cover),
+                    ),
+                  ),
+                if (t > 0)
+                  Positioned(
+                    left: 0,
+                    right: 0,
+                    top: (height - widget.expandedHeight) * 0.6,
+                    height: widget.expandedHeight,
+                    child: IgnorePointer(
+                      ignoring: t < 0.5,
+                      child: Opacity(
+                        opacity: openOpacity,
+                        child: _OpenContent(
+                          topPadding: top,
+                          compact: widget.compact,
+                          lightLeft: lightLeft,
+                          lightRight: lightRight,
+                          hasCover: cover != null,
+                        ),
+                      ),
+                    ),
+                  ),
+                if (barOpacity > 0)
+                  Positioned(
+                    left: 0,
+                    right: 0,
+                    top: top,
+                    height: ProfileHeader.barHeight,
+                    child: IgnorePointer(
+                      ignoring: t >= 0.5,
+                      child: Opacity(
+                          opacity: barOpacity, child: const _FoldedBar()),
+                    ),
+                  ),
+                const Positioned(
+                    left: 0, right: 0, bottom: 0, child: SyncLoadingLine()),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// The cover photo with a dark fade behind the text, or the accent colour
+/// when no cover is set.
+class _Cover extends StatelessWidget {
+  const _Cover({required this.file});
+
+  final File? file;
+
+  @override
+  Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
+    final dpr = MediaQuery.devicePixelRatioOf(context);
+    final width = MediaQuery.sizeOf(context).width;
+    final photo = file;
+    return Stack(
+      fit: StackFit.expand,
+      children: [
+        if (photo != null)
+          Image.file(
+            photo,
+            key: ValueKey(photo.path),
+            fit: BoxFit.cover,
+            cacheWidth:
+                math.min(ProfilePhotos.coverWidth, (width * dpr).round()),
+            gaplessPlayback: true,
+            filterQuality: FilterQuality.medium,
+          )
+        else
+          ColoredBox(color: scheme.primary),
+        // Black at the bottom fading to clear, so the text stays readable
+        const DecoratedBox(
+          decoration: BoxDecoration(
+            gradient: LinearGradient(
+              begin: Alignment.bottomCenter,
+              end: Alignment.topCenter,
+              stops: [0, 0.45, 0.75],
+              colors: [Color(0xC7000000), Color(0x59000000), Color(0x00000000)],
+            ),
+          ),
+        ),
+      ],
+    );
+  }
+}
+
+/// Picture, name, greeting and stats, with the sparkle and gear on top.
+class _OpenContent extends StatelessWidget {
+  const _OpenContent({
+    required this.topPadding,
+    required this.compact,
+    required this.lightLeft,
+    required this.lightRight,
+    required this.hasCover,
+  });
+
+  final double topPadding;
+  final bool compact;
+  final bool lightLeft;
+  final bool lightRight;
+  final bool hasCover;
+
+  static const Color _dark = Color(0xFF1F1A23);
+
+  // The sparkle's accent, deepened on light photos and lightened on dark ones
+  static Color _accentOn(Color primary, bool light) =>
+      HSLColor.fromColor(primary).withLightness(light ? 0.32 : 0.82).toColor();
+
+  @override
+  Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
+    final l10n = AppLocalizations.of(context)!;
+    final lang = Localizations.localeOf(context).languageCode;
+    final name = HomeGreeting.name();
+    final greeting = HomeGreeting.text(l10n, lang, includeName: false);
+    final title = name.isNotEmpty ? name : (greeting ?? l10n.pageHomeTitle);
+    final subtitle = name.isNotEmpty ? greeting : null;
+
+    final leftColor =
+        !hasCover ? scheme.onPrimary : (lightLeft ? _dark : Colors.white);
+    final rightColor =
+        !hasCover ? scheme.onPrimary : (lightRight ? _dark : Colors.white);
+    final bell = MobileScaffold.notificationButton(color: rightColor);
+
+    return LayoutBuilder(builder: (context, constraints) {
+      final content = constraints.maxHeight - topPadding;
+      return Stack(
+        children: [
+          Positioned(
+            top: topPadding + 4,
+            left: 4,
+            child: FlashbackIconButton(
+              anyStyle: true,
+              color: leftColor,
+              unseenColor:
+                  _accentOn(scheme.primary, hasCover ? lightLeft : false),
+            ),
+          ),
+          Positioned(
+            top: topPadding + 4,
+            right: 4,
+            child: Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                if (bell != null) bell,
+                IconButton(
+                  color: rightColor,
+                  icon: const ReviewDot(child: Icon(Icons.settings_rounded)),
+                  onPressed: MobileScaffold.openSettings,
+                ),
+              ],
+            ),
+          ),
+          Positioned(
+            left: 0,
+            right: 0,
+            top: topPadding,
+            height: content,
+            child: compact
+                ? _compactLayout(context, content, title, subtitle)
+                : _fullLayout(context, content, title, subtitle),
+          ),
+        ],
+      );
+    });
+  }
+
+  Widget _fullLayout(
+      BuildContext context, double content, String title, String? subtitle) {
+    final avatar = (content - 196).clamp(64.0, 140.0);
+    final big = content > 290;
+    return Column(
+      children: [
+        const SizedBox(height: 14),
+        _Avatar(size: avatar, border: avatar > 100 ? 5 : 3),
+        const SizedBox(height: 8),
+        _Names(
+            title: title,
+            subtitle: subtitle,
+            titleSize: big ? 32 : 26,
+            center: true),
+        const Spacer(),
+        const _Stats(numberSize: 28),
+        const SizedBox(height: 12),
+      ],
+    );
+  }
+
+  Widget _compactLayout(
+      BuildContext context, double content, String title, String? subtitle) {
+    final avatar = (content - 120).clamp(52.0, 76.0);
+    return Column(
+      children: [
+        const SizedBox(height: 50),
+        Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 20),
+          child: Row(
+            children: [
+              _Avatar(size: avatar, border: 3),
+              const SizedBox(width: 14),
+              Expanded(
+                child: _Names(
+                    title: title,
+                    subtitle: subtitle,
+                    titleSize: 24,
+                    center: false),
+              ),
+            ],
+          ),
+        ),
+        const Spacer(),
+        const _Stats(numberSize: 22),
+        const SizedBox(height: 8),
+      ],
+    );
+  }
+}
+
+class _Names extends StatelessWidget {
+  const _Names({
+    required this.title,
+    required this.subtitle,
+    required this.titleSize,
+    required this.center,
+  });
+
+  final String title;
+  final String? subtitle;
+  final double titleSize;
+  final bool center;
+
+  @override
+  Widget build(BuildContext context) {
+    const shadow = [Shadow(color: Color(0x66000000), blurRadius: 6)];
+    return Column(
+      crossAxisAlignment:
+          center ? CrossAxisAlignment.center : CrossAxisAlignment.start,
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        Text(
+          title,
+          maxLines: 1,
+          overflow: TextOverflow.ellipsis,
+          style: TextStyle(
+              color: Colors.white,
+              fontSize: titleSize,
+              fontWeight: FontWeight.w700,
+              shadows: shadow),
+        ),
+        if (subtitle != null)
+          Text(
+            subtitle!,
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+            style: TextStyle(
+                color: const Color(0xFFECE6EF),
+                fontSize: titleSize * 0.56,
+                fontStyle: FontStyle.italic,
+                shadows: shadow),
+          ),
+      ],
+    );
+  }
+}
+
+class _Avatar extends StatelessWidget {
+  const _Avatar({required this.size, required this.border});
+
+  final double size;
+  final double border;
+
+  @override
+  Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
+    final dpr = MediaQuery.devicePixelRatioOf(context);
+    final file = ProfilePhotos.fileFor(ProfilePhotoKind.picture);
+    return Container(
+      width: size,
+      height: size,
+      decoration: BoxDecoration(
+        shape: BoxShape.circle,
+        border: Border.all(color: const Color(0xFFF6F1F4), width: border),
+        color: scheme.primaryContainer,
+      ),
+      clipBehavior: Clip.antiAlias,
+      child: file != null
+          ? Image.file(
+              file,
+              key: ValueKey(file.path),
+              fit: BoxFit.cover,
+              cacheWidth:
+                  math.min(ProfilePhotos.pictureSize, (size * dpr).round()),
+              gaplessPlayback: true,
+            )
+          : Icon(Icons.person_rounded,
+              size: size * 0.55, color: scheme.onPrimaryContainer),
+    );
+  }
+}
+
+/// Streak, Great Days (days with a Very Pleasant mood) and Logs.
+class _Stats extends StatelessWidget {
+  const _Stats({required this.numberSize});
+
+  final double numberSize;
+
+  static List<Entry>? _for;
+  static int _forLength = -1;
+  static (int, int, int) _cached = (0, 0, 0);
+
+  static (int, int, int) _compute(List<Entry> entries) {
+    if (identical(entries, _for) && entries.length == _forLength) {
+      return _cached;
+    }
+    final now = DateTime.now();
+    final past = entries.where((e) => !e.timeCreate.isAfter(now)).toList()
+      ..sort((a, b) => b.timeCreate.compareTo(a.timeCreate));
+    final streak = calculateStreaks(past, now: now).current;
+    final great = <String>{
+      for (final e in past)
+        if (e.mood == 2)
+          '${e.timeCreate.year}-${e.timeCreate.month}-${e.timeCreate.day}'
+    }.length;
+    _for = entries;
+    _forLength = entries.length;
+    return _cached = (streak, great, past.length);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final entries = Provider.of<EntriesProvider>(context).entries;
+    final (streak, great, logs) = _compute(entries);
+    final number =
+        NumberFormat.decimalPattern(Localizations.localeOf(context).toString());
+    const divider = BorderSide(color: Color(0xBFFFFFFF), width: 2);
+
+    Widget cell(String label, int value, {bool sides = false}) => Expanded(
+          child: Container(
+            decoration: sides
+                ? const BoxDecoration(
+                    border: Border(left: divider, right: divider))
+                : null,
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Text(label,
+                    style: const TextStyle(
+                        color: Colors.white,
+                        fontSize: 11,
+                        fontWeight: FontWeight.w700,
+                        letterSpacing: 0.5)),
+                const SizedBox(height: 2),
+                Text(number.format(value),
+                    style:
+                        TextStyle(color: Colors.white, fontSize: numberSize)),
+              ],
+            ),
+          ),
+        );
+
+    return Row(
+      children: [
+        cell('STREAK', streak),
+        cell('GREAT DAYS', great, sides: true),
+        cell('LOGS', logs),
+      ],
+    );
+  }
+}
+
+/// Folded: the same greeting bar as before, with the sparkle in every
+/// flashback style. Drag it down to open the header again.
+class _FoldedBar extends StatelessWidget {
+  const _FoldedBar();
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final l10n = AppLocalizations.of(context)!;
+    final lang = Localizations.localeOf(context).languageCode;
+    final greeting = HomeGreeting.text(l10n, lang);
+    final style = theme.appBarTheme.titleTextStyle ??
+        theme.textTheme.titleLarge
+            ?.copyWith(color: theme.colorScheme.onSurface);
+    final bell = MobileScaffold.notificationButton();
+    return Row(
+      children: [
+        const SizedBox(width: 16),
+        Expanded(
+          child: DefaultTextStyle(
+            style: style ?? const TextStyle(fontSize: 22),
+            child: greeting != null
+                ? HomeGreetingTitle(greeting)
+                : Text(l10n.pageHomeTitle),
+          ),
+        ),
+        FlashbackIconButton(
+          anyStyle: true,
+          unseenColor: theme.colorScheme.primary,
+        ),
+        if (bell != null) bell,
+        IconButton(
+          icon: const ReviewDot(child: Icon(Icons.settings_rounded)),
+          onPressed: MobileScaffold.openSettings,
+        ),
+        const SizedBox(width: 4),
+      ],
+    );
+  }
+}

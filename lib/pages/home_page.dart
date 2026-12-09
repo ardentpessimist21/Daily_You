@@ -4,10 +4,12 @@
 
 import 'package:daily_you/fork/sync_watch.dart';
 import 'dart:async';
+import 'dart:math' as math;
 import 'dart:io';
 
 import 'package:daily_you/fork/share_return.dart';
 import 'package:daily_you/fork/profile.dart';
+import 'package:daily_you/fork/profile_header.dart';
 import 'package:daily_you/fork/quick_entry/quick_entry_host.dart';
 import 'package:daily_you/layouts/mobile_scaffold.dart';
 import 'package:daily_you/fork/places.dart';
@@ -59,6 +61,8 @@ class _HomePageState extends State<HomePage>
     _checkForNotificationLaunch();
     _listenForShares();
     QuickEntryHost.instance.start(onOpen: _openFromQuickEntry);
+    // A fresh start or an unlock opens the profile header (3.7.0.80)
+    ProfileHeader.resetOpen();
     SyncOnResume.instance.start();
     // Update P: name and birthday on a new journal
     WidgetsBinding.instance.addPostFrameCallback((_) {
@@ -250,6 +254,28 @@ class _HomePageState extends State<HomePage>
     }
   }
 
+  /// The open header's height, status bar included, and whether it uses the
+  /// compact layout. With flashback cards or chips under it, the header
+  /// shrinks so even a six-week month fits above the buttons (3.7.0.80).
+  (double, bool) _headerSize(
+      BuildContext context, BoxConstraints constraints, double stripHeight) {
+    final top = MediaQuery.paddingOf(context).top;
+    final full = top + 330;
+    final min = top + ProfileHeader.barHeight + 120;
+    if (stripHeight == 0) {
+      final double expanded =
+          full.clamp(min, math.max(min, constraints.maxHeight * 0.55));
+      return (expanded, expanded - top < 230);
+    }
+    // Weekday row, six weeks plus the month's own row, and the space the
+    // buttons over the calendar keep free
+    final row = constraints.maxWidth / 7;
+    final needed = 34 + row * 7 + 85;
+    final double expanded =
+        (constraints.maxHeight - needed - stripHeight).clamp(min, full);
+    return (expanded, expanded - top < 230);
+  }
+
   Widget _buildFlashbacksRow(BuildContext context, List<Flashback> flashbacks) {
     return Padding(
       padding: const EdgeInsets.only(bottom: 4.0),
@@ -310,20 +336,73 @@ class _HomePageState extends State<HomePage>
           configProvider.get(Settings.lastDismissedSupportBannerDate),
     );
 
+    final cards =
+        showFlashbacks && FlashbackStyle.current == FlashbackStyle.cards;
+    final chips =
+        showFlashbacks && FlashbackStyle.current == FlashbackStyle.chips;
+    Widget? strip;
+    if (cards) strip = _buildFlashbacksRow(context, flashbacks);
+    if (chips) strip = FlashbackChipsRow(flashbacks: flashbacks);
+
+    final header = ProfileHeader.shown(context);
+
     return Stack(alignment: Alignment.bottomCenter, children: [
-      Column(
-        children: [
-          if (showBanner) SupportBanner(configProvider: configProvider),
-          if (showFlashbacks && FlashbackStyle.current == FlashbackStyle.cards)
-            _buildFlashbacksRow(context, flashbacks),
-          if (showFlashbacks && FlashbackStyle.current == FlashbackStyle.chips)
-            FlashbackChipsRow(flashbacks: flashbacks),
-          Expanded(
-            child: VerticalCalendar(
-                scrollController: _scrollController, followsHomeTab: true),
-          ),
-        ],
-      ),
+      LayoutBuilder(builder: (context, constraints) {
+        if (!header) {
+          return Column(
+            children: [
+              if (showBanner) SupportBanner(configProvider: configProvider),
+              if (strip != null) strip,
+              Expanded(
+                child: VerticalCalendar(
+                    scrollController: _scrollController, followsHomeTab: true),
+              ),
+            ],
+          );
+        }
+        final (expanded, compact) = _headerSize(
+            context, constraints, cards ? 134.0 : (chips ? 44.0 : 0.0));
+        return Column(
+          children: [
+            ProfileHeader(expandedHeight: expanded, compact: compact),
+            if (showBanner) SupportBanner(configProvider: configProvider),
+            // Cards or chips sit under the header and fold away with it
+            if (strip != null)
+              ValueListenableBuilder<double>(
+                valueListenable: ProfileHeader.progress,
+                child: strip,
+                builder: (context, t, child) => t <= 0
+                    ? const SizedBox.shrink()
+                    : ClipRect(
+                        child: Align(
+                          alignment: Alignment.topCenter,
+                          heightFactor: t,
+                          child: Opacity(opacity: t, child: child),
+                        ),
+                      ),
+              ),
+            Expanded(
+              child: ValueListenableBuilder<bool>(
+                valueListenable: ProfileHeader.openState,
+                builder: (context, open, _) {
+                  // While open, dragging the calendar folds the header
+                  return GestureDetector(
+                    onVerticalDragUpdate:
+                        open ? (d) => ProfileHeader.dragBy(d.delta.dy) : null,
+                    onVerticalDragEnd: open
+                        ? (d) => ProfileHeader.dragEnd(d.primaryVelocity ?? 0)
+                        : null,
+                    child: VerticalCalendar(
+                        scrollController: _scrollController,
+                        followsHomeTab: true,
+                        scrollLocked: open),
+                  );
+                },
+              ),
+            ),
+          ],
+        );
+      }),
       Align(
         alignment: AlignmentDirectional.bottomEnd,
         child: Padding(

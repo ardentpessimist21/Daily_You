@@ -6,6 +6,7 @@ import 'dart:convert';
 import 'dart:async';
 import 'dart:io';
 
+import 'package:daily_you/fork/profile_photos.dart';
 import 'package:daily_you/config_provider.dart';
 import 'package:provider/provider.dart';
 import 'package:daily_you/theme_mode_provider.dart';
@@ -88,7 +89,9 @@ class BackupRestoreUtils {
           [databaseSnapshot.path, settingsSnapshot.path],
           [
             for (final type in AttachmentType.values)
-              await AttachmentStorage.instance.getInternalFolder(type)
+              await AttachmentStorage.instance.getInternalFolder(type),
+            // Profile picture and cover, with their originals (3.7.0.80)
+            await ProfilePhotos.folder(),
           ],
           onProgress: onCompress,
           cancellationToken: cancellationToken);
@@ -553,6 +556,14 @@ class BackupRestoreUtils {
               restoredFiles,
               LocalFileStore(
                   await AttachmentStorage.instance.getInternalFolder(type)))));
+    }
+    // Profile picture and cover (3.7.0.80)
+    final restoredProfile =
+        LocalFileStore(join(restoreFolder.path, ProfilePhotos.folderName));
+    if (await restoredProfile.isAvailable()) {
+      failedFiles.addAll(await restoreAttachmentFiles(
+          restoredProfile, LocalFileStore(await ProfilePhotos.folder())));
+      ProfilePhotos.revision.value++;
     }
     if (AttachmentStorage.instance.usingExternalLocation()) {
       await AttachmentStorage.instance

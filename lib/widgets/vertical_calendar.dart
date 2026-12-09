@@ -48,11 +48,16 @@ class VerticalCalendar extends StatefulWidget {
   /// tab is tapped while already on Home (3.7.0.40).
   final bool followsHomeTab;
 
+  /// The list doesn't scroll by hand while Home's profile header is open;
+  /// a drag folds the header instead (3.7.0.80).
+  final bool scrollLocked;
+
   const VerticalCalendar({
     super.key,
     required this.scrollController,
     this.onDaySelected,
     this.followsHomeTab = false,
+    this.scrollLocked = false,
   });
 
   /// Bumped when the Home tab is tapped again while on Home.
@@ -71,6 +76,9 @@ class VerticalCalendar extends StatefulWidget {
   /// present month, scrolls back to it and returns true (the back is used
   /// up). False when it's already there.
   static bool homeBackToNow() => _home?._backToNow() ?? false;
+
+  /// Whether Home's calendar shows the present month (3.7.0.80).
+  static bool homeIsAtNow() => _home?._isAtNow() ?? true;
 
   @override
   State<VerticalCalendar> createState() => _VerticalCalendarState();
@@ -476,12 +484,16 @@ class _VerticalCalendarState extends State<VerticalCalendar>
     });
   }
 
+  bool _isAtNow() {
+    final controller = widget.scrollController;
+    if (!mounted || !controller.hasClients) return true;
+    return (controller.offset - _homeOffset).abs() <= _weekRowHeight * 2;
+  }
+
   bool _backToNow() {
     final controller = widget.scrollController;
     if (!mounted || !controller.hasClients) return false;
-    if ((controller.offset - _homeOffset).abs() <= _weekRowHeight * 2) {
-      return false;
-    }
+    if (_isAtNow()) return false;
     _scrollToToday();
     return true;
   }
@@ -713,6 +725,9 @@ class _VerticalCalendarState extends State<VerticalCalendar>
                       CustomScrollView(
                         controller: widget.scrollController,
                         reverse: true,
+                        physics: widget.scrollLocked
+                            ? const NeverScrollableScrollPhysics()
+                            : null,
                         slivers: [
                           const SliverPadding(
                               padding:

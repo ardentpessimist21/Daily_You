@@ -6,6 +6,7 @@ import 'dart:math';
 
 import 'package:daily_you/config_provider.dart';
 import 'package:daily_you/fork/home_greeting.dart';
+import 'package:daily_you/fork/profile_photos.dart';
 import 'package:daily_you/widgets/settings_group.dart';
 import 'package:intl/intl.dart';
 import 'package:material_ui/material_ui.dart';
@@ -77,9 +78,9 @@ class Profile {
 
   /// Home greeting on the birthday, or null on other days.
   static String? birthdayGreeting(
-      {required bool playful, required bool english}) {
+      {required bool playful, required bool english, String? name}) {
     if (!isBirthday() || !english) return null;
-    final name = HomeGreeting.name();
+    name ??= HomeGreeting.name();
     if (!playful) {
       return name.isEmpty ? 'Happy birthday' : 'Happy birthday, $name';
     }
@@ -364,9 +365,104 @@ class _ProfileSetupPageState extends State<ProfileSetupPage> {
   }
 }
 
-/// Settings › Profile: Name and Birthday.
+/// Settings › Profile: Name and Birthday, and the Home header's picture and
+/// cover (3.7.0.80).
 class ProfileSettingsPage extends StatelessWidget {
   const ProfileSettingsPage({super.key});
+
+  static String _label(ProfilePhotoKind kind) =>
+      kind == ProfilePhotoKind.cover ? 'cover photo' : 'profile picture';
+
+  /// Choose new photo, Adjust, Remove.
+  Future<void> _photoMenu(BuildContext context, ProfilePhotoKind kind) async {
+    final has = ProfilePhotos.info(kind) != null;
+    final choice = await showModalBottomSheet<String>(
+      context: context,
+      showDragHandle: true,
+      builder: (sheetContext) {
+        final scheme = Theme.of(sheetContext).colorScheme;
+        return SafeArea(
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              ListTile(
+                leading: const Icon(Icons.photo_library_outlined),
+                title: Text(has ? 'Choose new photo' : 'Choose photo'),
+                onTap: () => Navigator.pop(sheetContext, 'choose'),
+              ),
+              if (has)
+                ListTile(
+                  leading: const Icon(Icons.crop_rounded),
+                  title: const Text('Adjust'),
+                  subtitle: const Text('Crop and rotate'),
+                  onTap: () => Navigator.pop(sheetContext, 'adjust'),
+                ),
+              if (has)
+                ListTile(
+                  leading:
+                      Icon(Icons.delete_outline_rounded, color: scheme.error),
+                  title: Text('Remove', style: TextStyle(color: scheme.error)),
+                  onTap: () => Navigator.pop(sheetContext, 'remove'),
+                ),
+              const SizedBox(height: 8),
+            ],
+          ),
+        );
+      },
+    );
+    if (!context.mounted || choice == null) return;
+    switch (choice) {
+      case 'choose':
+        await ProfilePhotos.choose(context, kind);
+      case 'adjust':
+        await ProfilePhotos.adjust(context, kind);
+      case 'remove':
+        final label = _label(kind);
+        final sure = await showDialog<bool>(
+          context: context,
+          builder: (dialogContext) => AlertDialog(
+            title: Text('Remove $label?'),
+            content: Text(
+                'This deletes the $label and its original from Daily You.'),
+            actions: [
+              TextButton(
+                onPressed: () => Navigator.pop(dialogContext, false),
+                child: Text(
+                    MaterialLocalizations.of(dialogContext).cancelButtonLabel),
+              ),
+              TextButton(
+                onPressed: () => Navigator.pop(dialogContext, true),
+                child: const Text('Remove'),
+              ),
+            ],
+          ),
+        );
+        if (sure == true) await ProfilePhotos.remove(kind);
+    }
+  }
+
+  Widget _thumb(BuildContext context, ProfilePhotoKind kind) {
+    final scheme = Theme.of(context).colorScheme;
+    final file = ProfilePhotos.fileFor(kind);
+    final cover = kind == ProfilePhotoKind.cover;
+    final width = cover ? 56.0 : 40.0;
+    return Container(
+      width: width,
+      height: 40,
+      decoration: BoxDecoration(
+        color: scheme.surfaceContainerHighest,
+        shape: cover ? BoxShape.rectangle : BoxShape.circle,
+        borderRadius: cover ? BorderRadius.circular(8) : null,
+      ),
+      clipBehavior: Clip.antiAlias,
+      child: file != null
+          ? Image.file(file,
+              key: ValueKey(file.path), fit: BoxFit.cover, cacheWidth: 160)
+          : Icon(
+              cover ? Icons.landscape_outlined : Icons.person_outline_rounded,
+              color: scheme.onSurfaceVariant),
+    );
+  }
 
   Future<void> _editName(BuildContext context) async {
     final controller = TextEditingController(
@@ -449,6 +545,7 @@ class ProfileSettingsPage extends StatelessWidget {
     final name = config.get<String>(Settings.homeGreetingName);
     final birthday = Profile.birthday();
     final locale = Localizations.localeOf(context).toString();
+    ProfilePhotos.init();
 
     return Scaffold(
       appBar: AppBar(title: const Text('Profile'), centerTitle: true),
@@ -475,6 +572,51 @@ class ProfileSettingsPage extends StatelessWidget {
               onTap: () => _editBirthday(context),
             ),
           ]),
+          ValueListenableBuilder<int>(
+            valueListenable: ProfilePhotos.revision,
+            builder: (context, _, __) => SettingsGroup(children: [
+              SwitchListTile(
+                secondary: const Icon(Icons.account_box_outlined),
+                title: const Text('Profile header on Home',
+                    style:
+                        TextStyle(fontSize: 16, fontWeight: FontWeight.w500)),
+                subtitle:
+                    const Text('Cover, picture and stats above the calendar'),
+                value: config.get(Settings.profileHeaderEnabled),
+                onChanged: (on) =>
+                    config.set(Settings.profileHeaderEnabled, on),
+              ),
+              ListTile(
+                leading: _thumb(context, ProfilePhotoKind.picture),
+                title: const Text('Profile picture',
+                    style:
+                        TextStyle(fontSize: 16, fontWeight: FontWeight.w500)),
+                subtitle: Text(
+                    ProfilePhotos.info(ProfilePhotoKind.picture) == null
+                        ? 'Not set'
+                        : 'Change, adjust or remove'),
+                trailing: const Icon(Icons.chevron_right_rounded),
+                onTap: () => _photoMenu(context, ProfilePhotoKind.picture),
+              ),
+              ListTile(
+                leading: _thumb(context, ProfilePhotoKind.cover),
+                title: const Text('Cover photo',
+                    style:
+                        TextStyle(fontSize: 16, fontWeight: FontWeight.w500)),
+                subtitle: Text(
+                    ProfilePhotos.info(ProfilePhotoKind.cover) == null
+                        ? 'Not set'
+                        : 'Change, adjust or remove'),
+                trailing: const Icon(Icons.chevron_right_rounded),
+                onTap: () => _photoMenu(context, ProfilePhotoKind.cover),
+              ),
+            ]),
+          ),
+          const Padding(
+            padding: EdgeInsets.fromLTRB(24, 4, 24, 0),
+            child: Text(
+                'Picture and cover stay on this device and go into your backups.'),
+          ),
         ],
       ),
     );

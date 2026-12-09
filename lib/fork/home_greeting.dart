@@ -76,18 +76,21 @@ class HomeGreeting {
   }
 
   /// The greeting to show, or null when the greeting is switched off.
-  static String? text(AppLocalizations l10n, String languageCode) {
+  /// [includeName] false gives the same line without the name, for the
+  /// profile header, where the name has its own line (3.7.0.80).
+  static String? text(AppLocalizations l10n, String languageCode,
+      {bool includeName = true}) {
     final config = ConfigProvider.instance;
     if (!config.get(Settings.homeGreetingEnabled)) return null;
 
-    final name = HomeGreeting.name();
+    final name = includeName ? HomeGreeting.name() : '';
     final part = _partOf(DateTime.now());
     final playful = config.get(Settings.homeGreetingStyle) == stylePlayful &&
         languageCode == 'en';
 
     // Update P: a birthday greeting on the day
     final birthday = Profile.birthdayGreeting(
-        playful: playful, english: languageCode == 'en');
+        playful: playful, english: languageCode == 'en', name: name);
     if (birthday != null) return birthday;
 
     if (playful) {

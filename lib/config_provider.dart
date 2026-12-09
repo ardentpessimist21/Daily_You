@@ -114,6 +114,11 @@ class Settings {
   static const profileBirthday = Setting<String>("profileBirthday", "");
   static const profileSetupPending =
       Setting<bool>("profileSetupPending", false);
+  // Home profile header (3.7.0.80): on/off, and the picture and cover
+  // (file names, crop, which icons sit on light parts of the cover) as JSON
+  static const profileHeaderEnabled =
+      Setting<bool>("profileHeaderEnabled", true);
+  static const profilePhotos = Setting<String>("profilePhotos", "{}");
   static const flashbackStyle = Setting<String>("flashbackStyle", "cards");
   static const flashbackIconSeenDay =
       Setting<String>("flashbackIconSeenDay", "");
@@ -307,6 +312,8 @@ class Settings {
     homeGreetingLastLine,
     profileBirthday,
     profileSetupPending,
+    profileHeaderEnabled,
+    profilePhotos,
     flashbackStyle,
     flashbackIconSeenDay,
     editorToolbarOrder,

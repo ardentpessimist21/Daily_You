@@ -10,6 +10,7 @@ import 'package:daily_you/widgets/vertical_calendar.dart';
 import 'package:daily_you/config_provider.dart';
 import 'package:daily_you/fork/flashback_styles.dart';
 import 'package:daily_you/fork/home_greeting.dart';
+import 'package:daily_you/fork/profile_header.dart';
 import 'package:daily_you/layouts/fast_page_view_scroll_physics.dart';
 import 'package:daily_you/pages/settings/notification_settings.dart';
 import 'package:daily_you/widgets/app_dialog.dart';
@@ -33,6 +34,23 @@ class MobileScaffold extends StatefulWidget {
   /// shared into the app from Gallery or Statistics (3.7.0.42), so leaving
   /// the shared entry ends on the calendar.
   static void showHome() => _shown?._showHomeNow();
+
+  /// Settings, for the profile header's gear (3.7.0.80).
+  static void openSettings() => _shown?._navigateToSettings();
+
+  /// The "reminders are off" bell, when it should show (3.7.0.80).
+  static Widget? notificationButton({Color? color}) {
+    final state = _shown;
+    if (state == null ||
+        !state._shouldShowNotificationButton(ConfigProvider.instance)) {
+      return null;
+    }
+    return IconButton(
+      color: color,
+      icon: const Icon(Icons.notifications_off_rounded),
+      onPressed: state._showNotificationOnboardingPopup,
+    );
+  }
 
   /// The tab on screen (0 Home, 1 Gallery, 2 Statistics), for pages that
   /// react to being shown, like the Statistics tap hint (3.7.0.48).
@@ -361,25 +379,29 @@ class _MobileScaffoldState extends State<MobileScaffold> {
       child: SyncConflictNotice(
         child: Scaffold(
           backgroundColor: theme.scaffoldBackgroundColor,
-          appBar: AppBar(
-            title: _pageTitle(pageTitles),
-            bottom: const SyncLoadingLine(),
-            elevation: _isScrolled[currentIndex] ? 1 : 0,
-            scrolledUnderElevation: 1,
-            actions: [
-              if (currentIndex == 0) const FlashbackIconButton(),
-              if (_shouldShowNotificationButton(configProvider))
-                IconButton(
-                  icon: const Icon(Icons.notifications_off_rounded),
-                  onPressed: _showNotificationOnboardingPopup,
+          // Home draws its own top: the profile header (3.7.0.80)
+          appBar: currentIndex == 0 && ProfileHeader.shown(context)
+              ? null
+              : AppBar(
+                  title: _pageTitle(pageTitles),
+                  bottom: const SyncLoadingLine(),
+                  elevation: _isScrolled[currentIndex] ? 1 : 0,
+                  scrolledUnderElevation: 1,
+                  actions: [
+                    if (currentIndex == 0) const FlashbackIconButton(),
+                    if (_shouldShowNotificationButton(configProvider))
+                      IconButton(
+                        icon: const Icon(Icons.notifications_off_rounded),
+                        onPressed: _showNotificationOnboardingPopup,
+                      ),
+                    if (currentIndex == 1) const _GalleryViewToggle(),
+                    IconButton(
+                      icon:
+                          const ReviewDot(child: Icon(Icons.settings_rounded)),
+                      onPressed: _navigateToSettings,
+                    ),
+                  ],
                 ),
-              if (currentIndex == 1) const _GalleryViewToggle(),
-              IconButton(
-                icon: const ReviewDot(child: Icon(Icons.settings_rounded)),
-                onPressed: _navigateToSettings,
-              ),
-            ],
-          ),
           body: PageView(
             controller: _pageController,
             physics: const FastPageViewScrollPhysics(),
@@ -400,8 +422,11 @@ class _MobileScaffoldState extends State<MobileScaffold> {
             elevation: 1,
             selectedIndex: currentIndex,
             onDestinationSelected: (index) {
-              // Tapping Home again centres the current month (3.7.0.40)
-              if (index == 0 && currentIndex == 0) {
+              // Tapping Home again centres the current month (3.7.0.40);
+              // already there, it opens the profile header (3.7.0.80)
+              if (index == 0 &&
+                  currentIndex == 0 &&
+                  !ProfileHeader.openIfAtNow()) {
                 VerticalCalendar.homeTabRetapped.value++;
               }
               // Tapping Gallery again goes to the top of the list (3.7.0.59)
@@ -587,6 +612,11 @@ class _MobileScaffoldState extends State<MobileScaffold> {
     // Scrolled away from the present month: Back goes there first
     // (3.7.0.41), then the usual swipe-again-to-exit
     if (VerticalCalendar.homeBackToNow()) {
+      _lastBackOnHome = null;
+      return;
+    }
+    // Then the folded profile header opens (3.7.0.80)
+    if (ProfileHeader.openIfAtNow()) {
       _lastBackOnHome = null;
       return;
     }

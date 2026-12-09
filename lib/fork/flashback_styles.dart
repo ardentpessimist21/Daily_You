@@ -176,7 +176,15 @@ class _CountBadge extends StatelessWidget {
 /// The ✨ top-bar button for the "icon" style. Hidden when there are no
 /// flashbacks today; shows a count until the list has been opened today.
 class FlashbackIconButton extends StatelessWidget {
-  const FlashbackIconButton({super.key});
+  const FlashbackIconButton(
+      {super.key, this.anyStyle = false, this.color, this.unseenColor});
+
+  /// The profile header keeps the sparkle in every flashback style, coloured
+  /// [unseenColor] until the list was opened today instead of a count badge
+  /// (3.7.0.80).
+  final bool anyStyle;
+  final Color? color;
+  final Color? unseenColor;
 
   static String _todayKey() {
     final now = DateTime.now();
@@ -188,7 +196,8 @@ class FlashbackIconButton extends StatelessWidget {
     final config = Provider.of<ConfigProvider>(context);
     final entries = Provider.of<EntriesProvider>(context).entries;
     if (!config.get(Settings.showFlashbacks) ||
-        config.get(Settings.flashbackStyle) != FlashbackStyle.icon) {
+        (!anyStyle &&
+            config.get(Settings.flashbackStyle) != FlashbackStyle.icon)) {
       return const SizedBox.shrink();
     }
     final flashbacks = FlashbackManager.getFlashbacks(context, entries);
@@ -197,13 +206,17 @@ class FlashbackIconButton extends StatelessWidget {
     final seenToday = config.get(Settings.flashbackIconSeenDay) == _todayKey();
     final l10n = AppLocalizations.of(context)!;
     return Builder(builder: (buttonContext) {
+      final accent = unseenColor;
       return IconButton(
         tooltip: l10n.flashbacksTitle,
-        icon: Badge(
-          isLabelVisible: !seenToday,
-          label: Text('${flashbacks.length}'),
-          child: const Icon(Icons.auto_awesome_rounded),
-        ),
+        color: accent != null && !seenToday ? accent : color,
+        icon: accent != null
+            ? const Icon(Icons.auto_awesome_rounded)
+            : Badge(
+                isLabelVisible: !seenToday,
+                label: Text('${flashbacks.length}'),
+                child: const Icon(Icons.auto_awesome_rounded),
+              ),
         onPressed: () => _showList(buttonContext, flashbacks),
       );
     });
