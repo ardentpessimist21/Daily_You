@@ -254,6 +254,10 @@ class _HomePageState extends State<HomePage>
     }
   }
 
+  /// A drag that started on the calendar while the header was open; it
+  /// keeps the drag after the header has folded (3.7.0.81).
+  bool _calendarDragging = false;
+
   /// The open header's height, status bar included, and whether it uses the
   /// compact layout. With flashback cards or chips under it, the header
   /// shrinks so even a six-week month fits above the buttons (3.7.0.80).
@@ -385,17 +389,32 @@ class _HomePageState extends State<HomePage>
               child: ValueListenableBuilder<bool>(
                 valueListenable: ProfileHeader.openState,
                 builder: (context, open, _) {
-                  // While open, dragging the calendar folds the header
+                  // While open, dragging the calendar either way folds the
+                  // header, the calendar following the finger; the same
+                  // drag carries on scrolling once folded (3.7.0.81)
+                  final handle = open || _calendarDragging;
                   return GestureDetector(
-                    onVerticalDragUpdate:
-                        open ? (d) => ProfileHeader.dragBy(d.delta.dy) : null,
-                    onVerticalDragEnd: open
-                        ? (d) => ProfileHeader.dragEnd(d.primaryVelocity ?? 0)
+                    onVerticalDragStart: handle
+                        ? (_) => setState(() => _calendarDragging = true)
+                        : null,
+                    onVerticalDragUpdate: handle
+                        ? (d) => ProfileHeader.dragFromCalendar(d.delta.dy)
+                        : null,
+                    onVerticalDragEnd: handle
+                        ? (d) {
+                            setState(() => _calendarDragging = false);
+                            ProfileHeader.dragEndFromCalendar(
+                                d.primaryVelocity ?? 0);
+                          }
+                        : null,
+                    onVerticalDragCancel: handle
+                        ? () => setState(() => _calendarDragging = false)
                         : null,
                     child: VerticalCalendar(
                         scrollController: _scrollController,
                         followsHomeTab: true,
-                        scrollLocked: open),
+                        scrollLocked: open,
+                        currentMonthAtTop: open),
                   );
                 },
               ),

@@ -10,7 +10,10 @@ import 'package:daily_you/fork/flashback_styles.dart';
 import 'package:daily_you/fork/home_greeting.dart';
 import 'package:daily_you/fork/profile_photos.dart';
 import 'package:daily_you/fork/sync_copies_page.dart';
+import 'package:daily_you/fork/stats/explore_pages.dart';
+import 'package:daily_you/fork/stats/writing_page.dart';
 import 'package:daily_you/fork/sync_watch.dart';
+import 'package:daily_you/pages/gallery_page.dart';
 import 'package:daily_you/l10n/generated/app_localizations.dart';
 import 'package:daily_you/layouts/mobile_scaffold.dart';
 import 'package:daily_you/models/entry.dart';
@@ -67,6 +70,7 @@ class ProfileHeader extends StatefulWidget {
   static void open() {
     final state = _state;
     if (state != null) {
+      state._openAt = VerticalCalendar.homeIsAtNow();
       state._animateTo(1);
     } else {
       progress.value = 1;
@@ -86,9 +90,24 @@ class ProfileHeader extends StatefulWidget {
     return true;
   }
 
-  /// Drags from the calendar below while the header is open.
-  static void dragBy(double dy) => _state?._dragBy(dy);
-  static void dragEnd(double velocity) => _state?._dragEnd(velocity);
+  /// Drags that start on the calendar while the header is open: either
+  /// direction folds it, and the calendar follows the finger the whole way
+  /// (3.7.0.81).
+  static void dragFromCalendar(double dy) {
+    _state?._foldBy(dy.abs());
+    VerticalCalendar.homeScrollBy(dy);
+  }
+
+  static void dragEndFromCalendar(double velocity) {
+    final state = _state;
+    if (state == null) return;
+    final t = state._controller.value;
+    if (t > 0 && t < 1) {
+      state._animateTo(t > 0.9 ? 1 : 0);
+    } else if (t == 0) {
+      VerticalCalendar.homeFling(velocity);
+    }
+  }
 
   @override
   State<ProfileHeader> createState() => _ProfileHeaderState();
@@ -132,7 +151,20 @@ class _ProfileHeaderState extends State<ProfileHeader>
         1, widget.expandedHeight - top - ProfileHeader.barHeight - 3);
   }
 
+  // Whether the calendar showed the present month when opening began, so
+  // it lines the month up under the header once open (3.7.0.81)
+  bool _openAt = false;
+
+  void _foldBy(double amount) {
+    if (_controller.value <= 0) return;
+    _controller.stop();
+    _controller.value = (_controller.value - amount / _range).clamp(0.0, 1.0);
+  }
+
   void _dragBy(double dy) {
+    if (_controller.value <= 0 && dy > 0) {
+      _openAt = VerticalCalendar.homeIsAtNow();
+    }
     _controller.stop();
     _controller.value = (_controller.value + dy / _range).clamp(0.0, 1.0);
   }
@@ -151,7 +183,12 @@ class _ProfileHeaderState extends State<ProfileHeader>
 
   void _animateTo(double target) {
     if (!mounted) return;
-    _controller.animateTo(target, curve: Curves.easeOutCubic);
+    _controller.animateTo(target, curve: Curves.easeOutCubic).then((_) {
+      if (target == 1 && _openAt && mounted) {
+        VerticalCalendar.homeSnapToNow();
+      }
+      if (target == 1) _openAt = false;
+    });
   }
 
   @override
@@ -200,11 +237,21 @@ class _ProfileHeaderState extends State<ProfileHeader>
               children: [
                 Positioned.fill(
                     child: ColoredBox(color: theme.colorScheme.surface)),
+                // Parallax (3.7.0.81): the cover drifts up slower than the
+                // header folds, growing a touch
                 if (t > 0)
-                  Positioned.fill(
+                  Positioned(
+                    left: 0,
+                    right: 0,
+                    top: -(widget.expandedHeight - height) * 0.3,
+                    height: widget.expandedHeight,
                     child: Opacity(
                       opacity: openOpacity,
-                      child: _Cover(file: cover),
+                      child: Transform.scale(
+                        scale: 1 + (1 - t) * 0.08,
+                        alignment: Alignment.topCenter,
+                        child: _Cover(file: cover),
+                      ),
                     ),
                   ),
                 if (t > 0)
@@ -218,6 +265,8 @@ class _ProfileHeaderState extends State<ProfileHeader>
                       child: Opacity(
                         opacity: openOpacity,
                         child: _OpenContent(
+                          fold: 1 - t,
+                          shrink: widget.expandedHeight - height,
                           topPadding: top,
                           compact: widget.compact,
                           lightLeft: lightLeft,
@@ -297,6 +346,8 @@ class _Cover extends StatelessWidget {
 /// Picture, name, greeting and stats, with the sparkle and gear on top.
 class _OpenContent extends StatelessWidget {
   const _OpenContent({
+    required this.fold,
+    required this.shrink,
     required this.topPadding,
     required this.compact,
     required this.lightLeft,
@@ -304,6 +355,9 @@ class _OpenContent extends StatelessWidget {
     required this.hasCover,
   });
 
+  /// 0 open, 1 folded; and how many pixels the header has shrunk.
+  final double fold;
+  final double shrink;
   final double topPadding;
   final bool compact;
   final bool lightLeft;
@@ -375,6 +429,16 @@ class _OpenContent extends StatelessWidget {
     });
   }
 
+  // Parallax (3.7.0.81): the picture rises faster and shrinks as it folds
+  Widget _moving(Widget avatar) => Transform.translate(
+        offset: Offset(0, -shrink * 0.35),
+        child: Transform.scale(
+          scale: 1 - fold * 0.45,
+          alignment: Alignment.topCenter,
+          child: avatar,
+        ),
+      );
+
   Widget _fullLayout(
       BuildContext context, double content, String title, String? subtitle) {
     final avatar = (content - 196).clamp(64.0, 140.0);
@@ -382,7 +446,7 @@ class _OpenContent extends StatelessWidget {
     return Column(
       children: [
         const SizedBox(height: 14),
-        _Avatar(size: avatar, border: avatar > 100 ? 5 : 3),
+        _moving(_Avatar(size: avatar, border: avatar > 100 ? 5 : 3)),
         const SizedBox(height: 8),
         _Names(
             title: title,
@@ -391,7 +455,7 @@ class _OpenContent extends StatelessWidget {
             center: true),
         const Spacer(),
         const _Stats(numberSize: 28),
-        const SizedBox(height: 12),
+        const SizedBox(height: 24),
       ],
     );
   }
@@ -406,7 +470,7 @@ class _OpenContent extends StatelessWidget {
           padding: const EdgeInsets.symmetric(horizontal: 20),
           child: Row(
             children: [
-              _Avatar(size: avatar, border: 3),
+              _moving(_Avatar(size: avatar, border: 3)),
               const SizedBox(width: 14),
               Expanded(
                 child: _Names(
@@ -420,7 +484,7 @@ class _OpenContent extends StatelessWidget {
         ),
         const Spacer(),
         const _Stats(numberSize: 22),
-        const SizedBox(height: 8),
+        const SizedBox(height: 14),
       ],
     );
   }
@@ -548,37 +612,60 @@ class _Stats extends StatelessWidget {
     final (streak, great, logs) = _compute(entries);
     final number =
         NumberFormat.decimalPattern(Localizations.localeOf(context).toString());
-    const divider = BorderSide(color: Color(0xBFFFFFFF), width: 2);
-
-    Widget cell(String label, int value, {bool sides = false}) => Expanded(
-          child: Container(
-            decoration: sides
-                ? const BoxDecoration(
-                    border: Border(left: divider, right: divider))
-                : null,
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                Text(label,
-                    style: const TextStyle(
-                        color: Colors.white,
-                        fontSize: 11,
-                        fontWeight: FontWeight.w700,
-                        letterSpacing: 0.5)),
-                const SizedBox(height: 2),
-                Text(number.format(value),
-                    style:
-                        TextStyle(color: Colors.white, fontSize: numberSize)),
-              ],
+    // Numbers first, labels under them; each one opens its page (3.7.0.81)
+    Widget cell(String label, int value, VoidCallback onTap) => Expanded(
+          child: Center(
+            child: Material(
+              type: MaterialType.transparency,
+              child: InkWell(
+                borderRadius: BorderRadius.circular(12),
+                onTap: onTap,
+                child: Padding(
+                  padding:
+                      const EdgeInsets.symmetric(horizontal: 12, vertical: 4),
+                  child: Column(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Text(number.format(value),
+                          style: TextStyle(
+                              color: Colors.white,
+                              fontSize: numberSize,
+                              height: 1.1)),
+                      const SizedBox(height: 3),
+                      Text(label,
+                          style: const TextStyle(
+                              color: Color(0xFFE8E1EC),
+                              fontSize: 11,
+                              fontWeight: FontWeight.w700,
+                              letterSpacing: 0.6)),
+                    ],
+                  ),
+                ),
+              ),
             ),
           ),
         );
 
+    // Soft, short dividers
+    const divider = SizedBox(
+      height: 36,
+      child: VerticalDivider(width: 1, thickness: 1, color: Color(0x47FFFFFF)),
+    );
+
+    void push(Widget page) => Navigator.of(context).push(
+        MaterialPageRoute(builder: (_) => page, allowSnapshotting: false));
+
     return Row(
       children: [
-        cell('STREAK', streak),
-        cell('GREAT DAYS', great, sides: true),
-        cell('LOGS', logs),
+        cell('STREAK', streak, () => push(const WritingPage())),
+        divider,
+        cell(
+            'GREAT DAYS',
+            great,
+            () => push(
+                const StatsGalleryPage(preset: GalleryPreset(moods: {2})))),
+        divider,
+        cell('LOGS', logs, () => MobileScaffold.showTab(1)),
       ],
     );
   }

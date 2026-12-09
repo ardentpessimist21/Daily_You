@@ -52,12 +52,18 @@ class VerticalCalendar extends StatefulWidget {
   /// a drag folds the header instead (3.7.0.80).
   final bool scrollLocked;
 
+  /// While Home's profile header is open, "now" means the current month's
+  /// label at the top of the list rather than the month centred, so no
+  /// second month label stacks above it (3.7.0.81).
+  final bool currentMonthAtTop;
+
   const VerticalCalendar({
     super.key,
     required this.scrollController,
     this.onDaySelected,
     this.followsHomeTab = false,
     this.scrollLocked = false,
+    this.currentMonthAtTop = false,
   });
 
   /// Bumped when the Home tab is tapped again while on Home.
@@ -79,6 +85,17 @@ class VerticalCalendar extends StatefulWidget {
 
   /// Whether Home's calendar shows the present month (3.7.0.80).
   static bool homeIsAtNow() => _home?._isAtNow() ?? true;
+
+  /// Moves Home's calendar by [dy] pixels the way a finger would (down is
+  /// positive), for drags that also fold the profile header (3.7.0.81).
+  static void homeScrollBy(double dy) => _home?._scrollBy(dy);
+
+  /// Lets Home's calendar coast after such a drag (3.7.0.81).
+  static void homeFling(double velocity) => _home?._fling(velocity);
+
+  /// Puts Home's calendar back on the present month (3.7.0.81).
+  static void homeSnapToNow({bool animate = true}) =>
+      _home?._snapToNow(animate);
 
   @override
   State<VerticalCalendar> createState() => _VerticalCalendarState();
@@ -463,6 +480,17 @@ class _VerticalCalendarState extends State<VerticalCalendar>
       return _todayOffset;
     }
     final position = controller.position;
+    if (widget.currentMonthAtTop) {
+      // The month's label box right at the top edge (3.7.0.81)
+      final labelRow = span.$2 - _weekRowHeight;
+      final target = labelRow +
+          _headerBoxHeight +
+          _listBottomPadding -
+          position.viewportDimension;
+      final maxExtent =
+          position.hasContentDimensions ? position.maxScrollExtent : target;
+      return target.clamp(0.0, maxExtent < 0 ? 0.0 : maxExtent);
+    }
     final visible =
         position.viewportDimension - _listBottomPadding - _headerBoxHeight;
     final middle = (span.$1 + span.$2) / 2;
@@ -482,6 +510,42 @@ class _VerticalCalendarState extends State<VerticalCalendar>
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (mounted) _jumpToMonth(land.$1);
     });
+  }
+
+  void _scrollBy(double dy) {
+    final controller = widget.scrollController;
+    if (!mounted || !controller.hasClients) return;
+    final position = controller.position;
+    // Reversed list: a finger moving down shows older months (bigger offset)
+    final next = (position.pixels + dy)
+        .clamp(position.minScrollExtent, position.maxScrollExtent);
+    controller.jumpTo(next);
+  }
+
+  void _fling(double velocity) {
+    final controller = widget.scrollController;
+    if (!mounted || !controller.hasClients || velocity.abs() < 50) return;
+    final position = controller.position;
+    // Reversed list: a downward fling (positive) moves to older months
+    if (position is ScrollPositionWithSingleContext) {
+      position.goBallistic(velocity);
+    }
+  }
+
+  void _snapToNow(bool animate) {
+    final controller = widget.scrollController;
+    if (!mounted || !controller.hasClients) return;
+    final target = _homeOffset;
+    if ((controller.offset - target).abs() < 0.5) {
+      _updateSticky();
+      return;
+    }
+    if (animate) {
+      controller.animateTo(target,
+          duration: const Duration(milliseconds: 220), curve: Curves.easeOut);
+    } else {
+      controller.jumpTo(target);
+    }
   }
 
   bool _isAtNow() {
@@ -722,32 +786,40 @@ class _VerticalCalendarState extends State<VerticalCalendar>
                   _buildWeekdayHeader(context, _dayLabels),
                   Expanded(
                     child: Stack(children: [
-                      CustomScrollView(
-                        controller: widget.scrollController,
-                        reverse: true,
-                        physics: widget.scrollLocked
-                            ? const NeverScrollableScrollPhysics()
-                            : null,
-                        slivers: [
-                          const SliverPadding(
-                              padding:
-                                  EdgeInsets.only(bottom: _listBottomPadding)),
-                          SliverFixedExtentList(
-                            itemExtent: _weekRowHeight,
-                            delegate: SliverChildBuilderDelegate(
-                              (context, index) => _buildItem(
-                                  context,
-                                  index,
-                                  entriesProvider,
-                                  attachmentsProvider,
-                                  showImages,
-                                  showMood,
-                                  calendarTagOverride,
-                                  calendarTagEntryMap),
-                              childCount: _items.length,
+                      NotificationListener<ScrollMetricsNotification>(
+                        // The list's height changes as the profile header
+                        // folds; keep the pinned month label right (3.7.0.81)
+                        onNotification: (_) {
+                          _updateSticky();
+                          return false;
+                        },
+                        child: CustomScrollView(
+                          controller: widget.scrollController,
+                          reverse: true,
+                          physics: widget.scrollLocked
+                              ? const NeverScrollableScrollPhysics()
+                              : null,
+                          slivers: [
+                            const SliverPadding(
+                                padding: EdgeInsets.only(
+                                    bottom: _listBottomPadding)),
+                            SliverFixedExtentList(
+                              itemExtent: _weekRowHeight,
+                              delegate: SliverChildBuilderDelegate(
+                                (context, index) => _buildItem(
+                                    context,
+                                    index,
+                                    entriesProvider,
+                                    attachmentsProvider,
+                                    showImages,
+                                    showMood,
+                                    calendarTagOverride,
+                                    calendarTagEntryMap),
+                                childCount: _items.length,
+                              ),
                             ),
-                          ),
-                        ],
+                          ],
+                        ),
                       ),
                       _buildStickyMonth(context),
                     ]),

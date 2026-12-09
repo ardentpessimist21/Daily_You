@@ -35,11 +35,14 @@ import 'package:provider/provider.dart';
 /// place or a word to search. It keeps its own search, so the Gallery tab
 /// isn't changed.
 class GalleryPreset {
-  const GalleryPreset({this.tagId, this.place, this.search});
+  const GalleryPreset({this.tagId, this.place, this.search, this.moods});
 
   final int? tagId;
   final String? place;
   final String? search;
+
+  /// Moods to filter to, e.g. the profile header's Great Days (3.7.0.81).
+  final Set<int?>? moods;
 }
 
 class GalleryPage extends StatefulWidget {
@@ -234,6 +237,7 @@ class _GalleryPageState extends State<GalleryPage>
       _localSearch = preset.search ?? '';
       if (preset.tagId != null) _filterTagIds = [preset.tagId!];
       _place = preset.place;
+      if (preset.moods != null) _moods = {...preset.moods!};
     }
     _searchController.text = _searchText;
     _scrollController.addListener(_onScroll);

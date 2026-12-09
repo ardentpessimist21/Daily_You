@@ -35,6 +35,9 @@ class MobileScaffold extends StatefulWidget {
   /// the shared entry ends on the calendar.
   static void showHome() => _shown?._showHomeNow();
 
+  /// Switches to a tab, e.g. Gallery from the header's Logs (3.7.0.81).
+  static void showTab(int index) => _shown?._showTab(index);
+
   /// Settings, for the profile header's gear (3.7.0.80).
   static void openSettings() => _shown?._navigateToSettings();
 
@@ -72,6 +75,16 @@ class _MobileScaffoldState extends State<MobileScaffold> {
     const GalleryPage(),
     const StatsPage(),
   ];
+
+  void _showTab(int index) {
+    if (!mounted || currentIndex == index) return;
+    EasyDebounce.cancel("page-change");
+    setState(() => currentIndex = index);
+    if (_pageController.hasClients) {
+      _pageController.animateToPage(index,
+          duration: const Duration(milliseconds: 250), curve: Curves.easeOut);
+    }
+  }
 
   void _showHomeNow() {
     if (!mounted || currentIndex == 0) return;
