@@ -80,6 +80,29 @@ class HomeGreeting {
   /// profile header, where the name has its own line (3.7.0.80).
   static String? text(AppLocalizations l10n, String languageCode,
       {bool includeName = true}) {
+    final line = _text(l10n, languageCode, includeName: includeName);
+    return line == null ? null : punctuate(line);
+  }
+
+  /// Every greeting ends in punctuation: statements get "!", lines already
+  /// ending in "?", "!", "." or "…" stay as they are (3.7.0.82).
+  static String punctuate(String line) {
+    final trimmed = line.trimRight();
+    if (trimmed.isEmpty) return line;
+    const ends = ['!', '?', '.', '…', '！', '？', '。', '؟'];
+    if (ends.any(trimmed.endsWith)) return trimmed;
+    final last = trimmed.characters.last;
+    // An emoji at the end (birthday lines): the "!" goes before it
+    if (last.runes.first > 0x2000 && !RegExp(r'\p{L}', unicode: true).hasMatch(last)) {
+      final before = trimmed.substring(0, trimmed.length - last.length).trimRight();
+      if (before.isEmpty || ends.any(before.endsWith)) return trimmed;
+      return '$before! $last';
+    }
+    return '$trimmed!';
+  }
+
+  static String? _text(AppLocalizations l10n, String languageCode,
+      {bool includeName = true}) {
     final config = ConfigProvider.instance;
     if (!config.get(Settings.homeGreetingEnabled)) return null;
 

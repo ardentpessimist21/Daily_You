@@ -177,7 +177,11 @@ class _CountBadge extends StatelessWidget {
 /// flashbacks today; shows a count until the list has been opened today.
 class FlashbackIconButton extends StatelessWidget {
   const FlashbackIconButton(
-      {super.key, this.anyStyle = false, this.color, this.unseenColor});
+      {super.key,
+      this.anyStyle = false,
+      this.color,
+      this.unseenColor,
+      this.unseenBackground});
 
   /// The profile header keeps the sparkle in every flashback style, coloured
   /// [unseenColor] until the list was opened today instead of a count badge
@@ -185,6 +189,10 @@ class FlashbackIconButton extends StatelessWidget {
   final bool anyStyle;
   final Color? color;
   final Color? unseenColor;
+
+  /// Until opened today, the sparkle sits on a circle of this colour with a
+  /// small dot, so it reads on any cover photo (3.7.0.82).
+  final Color? unseenBackground;
 
   static String _todayKey() {
     final now = DateTime.now();
@@ -207,6 +215,43 @@ class FlashbackIconButton extends StatelessWidget {
     final l10n = AppLocalizations.of(context)!;
     return Builder(builder: (buttonContext) {
       final accent = unseenColor;
+      final background = unseenBackground;
+      if (accent != null && background != null && !seenToday) {
+        // Bright sparkle on a soft circle, plus a dot (3.7.0.82)
+        return IconButton(
+          tooltip: l10n.flashbacksTitle,
+          onPressed: () => _showList(buttonContext, flashbacks),
+          icon: SizedBox(
+            width: 40,
+            height: 40,
+            child: Stack(
+              alignment: Alignment.center,
+              children: [
+                DecoratedBox(
+                  decoration:
+                      BoxDecoration(shape: BoxShape.circle, color: background),
+                  child: const SizedBox(width: 40, height: 40),
+                ),
+                Icon(Icons.auto_awesome_rounded, color: accent),
+                Positioned(
+                  right: 4,
+                  top: 4,
+                  child: Container(
+                    width: 9,
+                    height: 9,
+                    decoration: BoxDecoration(
+                      shape: BoxShape.circle,
+                      color: accent,
+                      border: Border.all(color: background, width: 1.5),
+                    ),
+                  ),
+                ),
+              ],
+            ),
+          ),
+          padding: EdgeInsets.zero,
+        );
+      }
       return IconButton(
         tooltip: l10n.flashbacksTitle,
         color: accent != null && !seenToday ? accent : color,

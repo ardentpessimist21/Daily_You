@@ -122,6 +122,10 @@ class Settings {
   static const flashbackStyle = Setting<String>("flashbackStyle", "cards");
   static const flashbackIconSeenDay =
       Setting<String>("flashbackIconSeenDay", "");
+
+  /// The header's Streak, Great Days and Logs as last shown ("s,g,l"), so a
+  /// rise plays its roll + "+1" animation once (3.7.0.82).
+  static const profileStatsShown = Setting<String>("profileStatsShown", "");
   static const editorToolbarOrder = Setting<String>("editorToolbarOrder", "");
   static const editorToolbarHidden = Setting<String>("editorToolbarHidden", "");
   static const editorPopupItems =
@@ -316,6 +320,7 @@ class Settings {
     profilePhotos,
     flashbackStyle,
     flashbackIconSeenDay,
+    profileStatsShown,
     editorToolbarOrder,
     editorToolbarHidden,
     editorPopupItems,

@@ -12,6 +12,7 @@ import 'package:daily_you/utils/markdown_preview_styles.dart';
 import 'package:daily_you/widgets/editor_action_bar/editor_keyboard_session.dart';
 import 'package:daily_you/widgets/markdown_preview_controller.dart';
 import 'package:daily_you/widgets/markdown_preview_decorations.dart';
+import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 
 class EntryTextField extends StatefulWidget {
@@ -75,7 +76,12 @@ class _EntryTextFieldState extends State<EntryTextField> {
       scrollController: _scrollController,
       maxLines: null,
       expands: true,
-      inputFormatters: [LinkPasteFormatter()],
+      inputFormatters: [
+        // Enter on an empty entry puts the writing prompt in as a heading
+        // (3.7.0.82)
+        if (widget.hintText != null) _PromptOnEnterFormatter(widget.hintText!),
+        LinkPasteFormatter(),
+      ],
       selectionWidthStyle: BoxWidthStyle.tight,
       selectionHeightStyle: MarkdownPreviewDecorations.heightStyle,
       scrollPadding: widget.scrollPadding,
@@ -110,8 +116,29 @@ class _EntryTextFieldState extends State<EntryTextField> {
       decoration: InputDecoration(
         border: InputBorder.none,
         contentPadding: widget.contentPadding,
-        hintText:
-            widget.hintText ?? AppLocalizations.of(context)!.writeSomethingHint,
+        hintText: widget.hintText == null
+            ? AppLocalizations.of(context)!.writeSomethingHint
+            : null,
+        // The prompt with a small ↵ after it: Enter uses it (3.7.0.82)
+        hint: widget.hintText == null
+            ? null
+            : Text.rich(
+                TextSpan(children: [
+                  TextSpan(text: widget.hintText),
+                  TextSpan(
+                    text: '  ↵',
+                    style: TextStyle(
+                      fontStyle: FontStyle.normal,
+                      fontSize: 14,
+                      color: theme.colorScheme.outline,
+                    ),
+                  ),
+                ]),
+                style: baseStyle.copyWith(
+                  fontStyle: FontStyle.italic,
+                  color: theme.colorScheme.onSurfaceVariant,
+                ),
+              ),
         // A writing prompt reads as a gentle suggestion, not written text
         hintStyle: widget.hintText == null
             ? null
@@ -129,5 +156,26 @@ class _EntryTextFieldState extends State<EntryTextField> {
       panelColor: styles.codeBackground,
       child: field,
     );
+  }
+}
+
+/// While the entry is empty, Enter turns the writing prompt into a heading
+/// (like the toolbar's heading button) and moves to the next line.
+class _PromptOnEnterFormatter extends TextInputFormatter {
+  _PromptOnEnterFormatter(this.prompt);
+
+  final String prompt;
+
+  @override
+  TextEditingValue formatEditUpdate(
+      TextEditingValue oldValue, TextEditingValue newValue) {
+    if (oldValue.text.isEmpty && newValue.text == '\n') {
+      final text = '# $prompt\n';
+      return TextEditingValue(
+        text: text,
+        selection: TextSelection.collapsed(offset: text.length),
+      );
+    }
+    return newValue;
   }
 }

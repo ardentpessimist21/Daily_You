@@ -341,6 +341,8 @@ class _EntryViewPageState extends State<EntryViewPage> {
       onSelected: (choice) async {
         if (choice == 'copy') {
           await EntryLinks.copyLink(context, entry);
+        } else if (choice == 'copyText') {
+          await EntryShare.copy(context, [entry]);
         } else {
           await _shareEntry(context, entry, attachments);
         }
@@ -353,6 +355,16 @@ class _EntryViewPageState extends State<EntryViewPage> {
               contentPadding: EdgeInsets.zero,
               leading: const Icon(Icons.share_rounded),
               title: Text(l10n.shareEntry),
+            ),
+          ),
+        // Copies the same text Share sends, line breaks kept (3.7.0.82)
+        if (entry.text.isNotEmpty)
+          const PopupMenuItem(
+            value: 'copyText',
+            child: ListTile(
+              contentPadding: EdgeInsets.zero,
+              leading: Icon(Icons.content_copy_rounded),
+              title: Text('Copy text'),
             ),
           ),
         PopupMenuItem(

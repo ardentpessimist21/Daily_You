@@ -29,7 +29,6 @@ import 'package:share_receiver/share_receiver.dart';
 import 'package:daily_you/time_manager.dart';
 import 'package:daily_you/widgets/expressive_fab_menu.dart';
 import 'package:daily_you/widgets/flashback_card.dart';
-import 'package:daily_you/widgets/support_banner.dart';
 import 'package:daily_you/widgets/vertical_calendar.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:daily_you/l10n/generated/app_localizations.dart';
@@ -271,13 +270,9 @@ class _HomePageState extends State<HomePage>
           full.clamp(min, math.max(min, constraints.maxHeight * 0.55));
       return (expanded, expanded - top < 230);
     }
-    // Weekday row, six weeks plus the month's own row, and the space the
-    // buttons over the calendar keep free
-    final row = constraints.maxWidth / 7;
-    final needed = 34 + row * 7 + 85;
-    final double expanded =
-        (constraints.maxHeight - needed - stripHeight).clamp(min, full);
-    return (expanded, expanded - top < 230);
+    // With Chips or Cards the header is one fixed height, so both show the
+    // same picture, name and stats sizes (3.7.0.82)
+    return (top + 210, true);
   }
 
   Widget _buildFlashbacksRow(BuildContext context, List<Flashback> flashbacks) {
@@ -334,11 +329,7 @@ class _HomePageState extends State<HomePage>
         FlashbackManager.getFlashbacks(context, entriesProvider.entries);
     final bool showFlashbacks =
         configProvider.get(Settings.showFlashbacks) && flashbacks.isNotEmpty;
-    final bool showBanner = SupportBanner.shouldShowBanner(
-      entryCount: entriesProvider.entries.length,
-      lastDismissedIso:
-          configProvider.get(Settings.lastDismissedSupportBannerDate),
-    );
+    // The support banner is gone from Home (3.7.0.82)
 
     final cards =
         showFlashbacks && FlashbackStyle.current == FlashbackStyle.cards;
@@ -355,7 +346,6 @@ class _HomePageState extends State<HomePage>
         if (!header) {
           return Column(
             children: [
-              if (showBanner) SupportBanner(configProvider: configProvider),
               if (strip != null) strip,
               Expanded(
                 child: VerticalCalendar(
@@ -369,7 +359,6 @@ class _HomePageState extends State<HomePage>
         return Column(
           children: [
             ProfileHeader(expandedHeight: expanded, compact: compact),
-            if (showBanner) SupportBanner(configProvider: configProvider),
             // Cards or chips sit under the header and fold away with it
             if (strip != null)
               ValueListenableBuilder<double>(

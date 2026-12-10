@@ -217,6 +217,7 @@ class _AddEditEntryPageState extends State<AddEditEntryPage>
     _textEditingController.addListener(() {
       _syncText();
       _scheduleSave();
+      _refreshBlank();
     });
     setState(() {
       _loadingEntry = false;
@@ -264,6 +265,7 @@ class _AddEditEntryPageState extends State<AddEditEntryPage>
     EasyDebounce.cancel("save-entry");
     _tagSource.removeListener(_onTagsChanged);
     _tagSource.dispose();
+    _blankTick.dispose();
     super.dispose();
   }
 
@@ -655,10 +657,57 @@ class _AddEditEntryPageState extends State<AddEditEntryPage>
     );
   }
 
-  Widget _deleteButton() => IconButton(
-        icon: const Icon(Icons.delete),
-        onPressed: () => _showDeleteEntryPopup(),
+  // A new entry with nothing in it at all shows ✕ (close, discard, no
+  // confirm); anything added turns it into 🗑 (3.7.0.82)
+  bool get _isBlank =>
+      _creatingNewEntry &&
+      _textEditingController.text.trim().isEmpty &&
+      mood == null &&
+      _tagSource.attachedTagIds.isEmpty &&
+      _currentAttachments.isEmpty &&
+      _pendingAttachmentCount == 0 &&
+      _places.isEmpty;
+
+  // Follows _isBlank; set after the frame when text changes mid-build (the
+  // editor fills itself in while it's built)
+  final ValueNotifier<int> _blankTick = ValueNotifier(0);
+  bool _blankQueued = false;
+
+  void _refreshBlank() {
+    if (_blankQueued) return;
+    _blankQueued = true;
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      _blankQueued = false;
+      if (mounted) _blankTick.value++;
+    });
+    WidgetsBinding.instance.ensureVisualUpdate();
+  }
+
+  Widget _deleteButton() => ListenableBuilder(
+        listenable: Listenable.merge([_blankTick, _tagSource]),
+        builder: (context, _) => _isBlank
+            ? IconButton(
+                icon: const Icon(Icons.close_rounded),
+                tooltip: MaterialLocalizations.of(context).closeButtonTooltip,
+                onPressed: _discardBlank,
+              )
+            : IconButton(
+                icon: const Icon(Icons.delete),
+                onPressed: () => _showDeleteEntryPopup(),
+              ),
       );
+
+  Future<void> _discardBlank() async {
+    if (_deletingEntry) return;
+    _deletingEntry = true;
+    EasyDebounce.cancel("save-entry");
+    final navigator = Navigator.of(context);
+    final saved = !_newEntry;
+    final entryToDelete = _entry;
+    navigator.pop();
+    // Typed and then cleared: an empty copy may already be saved
+    if (saved) await EntryStore.instance.delete(entryToDelete);
+  }
 
   Widget _closeButton() => IconButton(
         icon: const Icon(Icons.check_rounded),

@@ -9,6 +9,7 @@ import 'package:daily_you/providers/entry_attachments_provider.dart';
 import 'package:daily_you/time_manager.dart';
 import 'package:daily_you/utils/attachment_mime.dart';
 import 'package:daily_you/widgets/mood_icon.dart';
+import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:share_plus/share_plus.dart';
 
@@ -70,5 +71,20 @@ class EntryShare {
     await SharePlus.instance.share(files.isEmpty
         ? ShareParams(text: text)
         : ShareParams(files: files, fileNameOverrides: fileNames, text: text));
+  }
+
+  /// Daily You's own copy of the shared text (3.7.0.82). Android's Copy in
+  /// the share sheet can lose the line breaks on the way to messaging apps;
+  /// this puts the same text straight on the clipboard, line breaks intact.
+  static Future<void> copy(BuildContext context, List<Entry> entries) async {
+    if (entries.isEmpty) return;
+    final text = textForAll(
+        entries,
+        (entry) =>
+            TimeManager.formatDateWithWeekday(entry.timeCreate, context));
+    final messenger = ScaffoldMessenger.maybeOf(context);
+    await Clipboard.setData(ClipboardData(text: text));
+    messenger?.showSnackBar(const SnackBar(
+        content: Text('Copied'), duration: Duration(seconds: 2)));
   }
 }

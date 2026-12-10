@@ -366,10 +366,6 @@ class _OpenContent extends StatelessWidget {
 
   static const Color _dark = Color(0xFF1F1A23);
 
-  // The sparkle's accent, deepened on light photos and lightened on dark ones
-  static Color _accentOn(Color primary, bool light) =>
-      HSLColor.fromColor(primary).withLightness(light ? 0.32 : 0.82).toColor();
-
   @override
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
@@ -386,26 +382,38 @@ class _OpenContent extends StatelessWidget {
         !hasCover ? scheme.onPrimary : (lightRight ? _dark : Colors.white);
     final bell = MobileScaffold.notificationButton(color: rightColor);
 
+    // Bright accent on a soft dark circle until opened today (3.7.0.82)
+    final sparkleAccent = HSLColor.fromColor(scheme.primary)
+        .withLightness(0.82)
+        .toColor();
+    const sparkleCircle = Color(0x8C1D1B20);
+    // With Chips or Cards the sparkle sits beside the gear; Icon style
+    // keeps it top-left (3.7.0.82)
+    final sparkleRight = FlashbackStyle.current != FlashbackStyle.icon;
+    Widget sparkle(Color color) => FlashbackIconButton(
+          anyStyle: true,
+          color: color,
+          unseenColor: sparkleAccent,
+          unseenBackground: sparkleCircle,
+        );
+
     return LayoutBuilder(builder: (context, constraints) {
       final content = constraints.maxHeight - topPadding;
       return Stack(
         children: [
-          Positioned(
-            top: topPadding + 4,
-            left: 4,
-            child: FlashbackIconButton(
-              anyStyle: true,
-              color: leftColor,
-              unseenColor:
-                  _accentOn(scheme.primary, hasCover ? lightLeft : false),
+          if (!sparkleRight)
+            Positioned(
+              top: topPadding + 4,
+              left: 4,
+              child: sparkle(leftColor),
             ),
-          ),
           Positioned(
             top: topPadding + 4,
             right: 4,
             child: Row(
               mainAxisSize: MainAxisSize.min,
               children: [
+                if (sparkleRight) sparkle(rightColor),
                 if (bell != null) bell,
                 IconButton(
                   color: rightColor,
@@ -460,30 +468,36 @@ class _OpenContent extends StatelessWidget {
     );
   }
 
+  // Chips and Cards (3.7.0.82): fixed sizes so both look the same, and
+  // the picture, name and greeting start 24 in, with the stats row inset
+  // 24 on both sides
   Widget _compactLayout(
       BuildContext context, double content, String title, String? subtitle) {
-    final avatar = (content - 120).clamp(52.0, 76.0);
     return Column(
       children: [
         const SizedBox(height: 50),
         Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 20),
+          padding: const EdgeInsets.symmetric(horizontal: 24),
           child: Row(
             children: [
-              _moving(_Avatar(size: avatar, border: 3)),
+              _moving(const _Avatar(size: 72, border: 3)),
               const SizedBox(width: 14),
               Expanded(
                 child: _Names(
                     title: title,
                     subtitle: subtitle,
                     titleSize: 24,
+                    subtitleSize: 14,
                     center: false),
               ),
             ],
           ),
         ),
         const Spacer(),
-        const _Stats(numberSize: 22),
+        const Padding(
+          padding: EdgeInsets.symmetric(horizontal: 24),
+          child: _Stats(numberSize: 22),
+        ),
         const SizedBox(height: 14),
       ],
     );
@@ -496,12 +510,14 @@ class _Names extends StatelessWidget {
     required this.subtitle,
     required this.titleSize,
     required this.center,
+    this.subtitleSize,
   });
 
   final String title;
   final String? subtitle;
   final double titleSize;
   final bool center;
+  final double? subtitleSize;
 
   @override
   Widget build(BuildContext context) {
@@ -528,7 +544,7 @@ class _Names extends StatelessWidget {
             overflow: TextOverflow.ellipsis,
             style: TextStyle(
                 color: const Color(0xFFECE6EF),
-                fontSize: titleSize * 0.56,
+                fontSize: subtitleSize ?? titleSize * 0.56,
                 fontStyle: FontStyle.italic,
                 shadows: shadow),
           ),
@@ -606,14 +622,58 @@ class _Stats extends StatelessWidget {
     return _cached = (streak, great, past.length);
   }
 
+  // What the header showed last time, so a rise rolls up once (3.7.0.82)
+  static List<int>? _shown;
+  static bool _saveQueued = false;
+
+  static List<int>? _loadShown() {
+    final saved = ConfigProvider.instance.get(Settings.profileStatsShown);
+    final parts = saved.split(',').map(int.tryParse).toList();
+    if (parts.length != 3 || parts.any((p) => p == null)) return null;
+    return parts.cast<int>();
+  }
+
+  /// The value each stat should roll up from, or null for no animation.
+  static List<int?> _risesFor(List<int> now) {
+    final shown = _shown ??= _loadShown();
+    final rises = <int?>[
+      for (var i = 0; i < 3; i++)
+        shown != null && now[i] > shown[i] ? shown[i] : null
+    ];
+    if (shown == null ||
+        shown[0] != now[0] ||
+        shown[1] != now[1] ||
+        shown[2] != now[2]) {
+      _shown = List.of(now);
+      if (!_saveQueued) {
+        _saveQueued = true;
+        // Saved after this frame: changing a setting mid-build isn't allowed
+        WidgetsBinding.instance.addPostFrameCallback((_) {
+          _saveQueued = false;
+          final latest = _shown;
+          if (latest != null) {
+            ConfigProvider.instance
+                .set(Settings.profileStatsShown, latest.join(','));
+          }
+        });
+      }
+    }
+    return rises;
+  }
+
   @override
   Widget build(BuildContext context) {
     final entries = Provider.of<EntriesProvider>(context).entries;
     final (streak, great, logs) = _compute(entries);
     final number =
         NumberFormat.decimalPattern(Localizations.localeOf(context).toString());
+    final rises = _risesFor([streak, great, logs]);
+    final plusColor = HSLColor.fromColor(Theme.of(context).colorScheme.primary)
+        .withLightness(0.82)
+        .toColor();
     // Numbers first, labels under them; each one opens its page (3.7.0.81)
-    Widget cell(String label, int value, VoidCallback onTap) => Expanded(
+    Widget cell(String label, int value, int? from, VoidCallback onTap) =>
+        Expanded(
           child: Center(
             child: Material(
               type: MaterialType.transparency,
@@ -626,11 +686,17 @@ class _Stats extends StatelessWidget {
                   child: Column(
                     mainAxisSize: MainAxisSize.min,
                     children: [
-                      Text(number.format(value),
-                          style: TextStyle(
-                              color: Colors.white,
-                              fontSize: numberSize,
-                              height: 1.1)),
+                      _RollingNumber(
+                        key: ValueKey(label),
+                        from: from,
+                        to: value,
+                        format: number.format,
+                        style: TextStyle(
+                            color: Colors.white,
+                            fontSize: numberSize,
+                            height: 1.1),
+                        plusColor: plusColor,
+                      ),
                       const SizedBox(height: 3),
                       Text(label,
                           style: const TextStyle(
@@ -657,16 +723,128 @@ class _Stats extends StatelessWidget {
 
     return Row(
       children: [
-        cell('STREAK', streak, () => push(const WritingPage())),
+        cell('STREAK', streak, rises[0], () => push(const WritingPage())),
         divider,
         cell(
             'GREAT DAYS',
             great,
+            rises[1],
             () => push(
                 const StatsGalleryPage(preset: GalleryPreset(moods: {2})))),
         divider,
-        cell('LOGS', logs, () => MobileScaffold.showTab(1)),
+        cell('LOGS', logs, rises[2], () => MobileScaffold.showTab(1)),
       ],
+    );
+  }
+}
+
+/// A stat that rolls up from its old value with a small bounce, while a
+/// "+1" floats up beside it and fades (3.7.0.82).
+class _RollingNumber extends StatefulWidget {
+  const _RollingNumber({
+    super.key,
+    required this.from,
+    required this.to,
+    required this.format,
+    required this.style,
+    required this.plusColor,
+  });
+
+  final int? from;
+  final int to;
+  final String Function(int) format;
+  final TextStyle style;
+  final Color plusColor;
+
+  @override
+  State<_RollingNumber> createState() => _RollingNumberState();
+}
+
+class _RollingNumberState extends State<_RollingNumber>
+    with SingleTickerProviderStateMixin {
+  late final AnimationController _controller = AnimationController(
+      vsync: this, duration: const Duration(milliseconds: 1500));
+  int? _from;
+
+  @override
+  void initState() {
+    super.initState();
+    _maybeStart(widget.from);
+  }
+
+  @override
+  void didUpdateWidget(_RollingNumber old) {
+    super.didUpdateWidget(old);
+    if (widget.to != old.to) _maybeStart(widget.from);
+  }
+
+  void _maybeStart(int? from) {
+    if (from == null || from >= widget.to) return;
+    if (MediaQuery.maybeDisableAnimationsOf(context) ?? false) return;
+    _from = from;
+    _controller.forward(from: 0);
+  }
+
+  @override
+  void dispose() {
+    _controller.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final style = widget.style;
+    final lineHeight = (style.fontSize ?? 22) * (style.height ?? 1.1);
+    final newText = Text(widget.format(widget.to), style: style);
+    return AnimatedBuilder(
+      animation: _controller,
+      builder: (context, _) {
+        final from = _from;
+        if (from == null || !_controller.isAnimating) return newText;
+        final v = _controller.value;
+        // Roll: waits a beat, slides up past the line, settles back
+        final roll = Curves.easeOutBack
+            .transform(((v - 0.13) / 0.6).clamp(0.0, 1.0));
+        // +1: fades in, floats up and away
+        final p = ((v - 0.3) / 0.7).clamp(0.0, 1.0);
+        final plusOpacity = p < 0.2 ? p / 0.2 : (1 - p) / 0.8;
+        return Stack(
+          clipBehavior: Clip.none,
+          children: [
+            ClipRect(
+              child: SizedBox(
+                height: lineHeight,
+                child: Stack(
+                  children: [
+                    Transform.translate(
+                      offset: Offset(0, -roll * lineHeight),
+                      child: Text(widget.format(from), style: style),
+                    ),
+                    Transform.translate(
+                      offset: Offset(0, (1 - roll) * lineHeight),
+                      child: newText,
+                    ),
+                  ],
+                ),
+              ),
+            ),
+            Positioned(
+              right: -22,
+              top: -4 - p * 22,
+              child: Opacity(
+                opacity: plusOpacity.clamp(0.0, 1.0),
+                child: Text(
+                  '+${widget.to - from}',
+                  style: TextStyle(
+                      color: widget.plusColor,
+                      fontSize: 13,
+                      fontWeight: FontWeight.w700),
+                ),
+              ),
+            ),
+          ],
+        );
+      },
     );
   }
 }
@@ -681,7 +859,8 @@ class _FoldedBar extends StatelessWidget {
     final theme = Theme.of(context);
     final l10n = AppLocalizations.of(context)!;
     final lang = Localizations.localeOf(context).languageCode;
-    final greeting = HomeGreeting.text(l10n, lang);
+    // Greeting only: the name lives in the open header (3.7.0.82)
+    final greeting = HomeGreeting.text(l10n, lang, includeName: false);
     final style = theme.appBarTheme.titleTextStyle ??
         theme.textTheme.titleLarge
             ?.copyWith(color: theme.colorScheme.onSurface);
@@ -700,6 +879,7 @@ class _FoldedBar extends StatelessWidget {
         FlashbackIconButton(
           anyStyle: true,
           unseenColor: theme.colorScheme.primary,
+          unseenBackground: theme.colorScheme.secondaryContainer,
         ),
         if (bell != null) bell,
         IconButton(

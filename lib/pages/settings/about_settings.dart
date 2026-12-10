@@ -78,6 +78,25 @@ class _AboutSettingsState extends State<AboutSettings> {
                 }
               },
             ),
+            // Fork credits (3.7.0.82)
+            SettingsIconAction(
+                title: "Daily You Dev Fork",
+                leading: Icons.call_split_rounded,
+                hint: "ardent.pessimist",
+                icon: Icon(Icons.open_in_new_rounded),
+                onPressed: () async {
+                  await launchUrl(
+                      Uri.https("github.com", "/ardentpessimist21/Daily_You"),
+                      mode: LaunchMode.externalApplication);
+                }),
+            SettingsIconAction(
+                title: "Special Thanks",
+                leading: Icons.favorite_rounded,
+                hint: "hanah.chan",
+                icon: const Icon(null),
+                onPressed: () {}),
+          ]),
+          SettingsGroup(children: [
             SettingsIconAction(
                 title: AppLocalizations.of(context)!.settingsSourceCode,
                 leading: Icons.code_rounded,
@@ -117,24 +136,14 @@ class _AboutSettingsState extends State<AboutSettings> {
           ]),
           SettingsGroup(children: [
             SettingsIconAction(
-              title: AppLocalizations.of(context)!.settingsHelpTranslate,
-              leading: Icons.translate_rounded,
-              hint: "hosted.weblate.org/projects/daily-you",
-              icon: Icon(Icons.open_in_new_rounded),
-              onPressed: () async {
-                await launchUrl(
-                    Uri.https("hosted.weblate.org", "/projects/daily-you"),
-                    mode: LaunchMode.externalApplication);
-              },
-            ),
-            SettingsIconAction(
                 title: AppLocalizations.of(context)!.errorReport,
                 leading: Icons.bug_report_outlined,
-                hint: "github.com/Demizo/Daily_You/issues",
+                hint: "github.com/ardentpessimist21/Daily_You/issues",
                 icon: Icon(Icons.open_in_new_rounded),
                 onPressed: () async {
                   await launchUrl(
-                      Uri.https("github.com", "/Demizo/Daily_You/issues"),
+                      Uri.https(
+                          "github.com", "/ardentpessimist21/Daily_You/issues"),
                       mode: LaunchMode.externalApplication);
                 }),
           ]),

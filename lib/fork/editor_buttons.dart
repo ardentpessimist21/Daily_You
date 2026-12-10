@@ -572,6 +572,21 @@ class EditorButtons {
   static Future<void> run(EditorAction action, BuildContext context,
       TextEditingController controller,
       {DateTime? entryDate}) async {
+    // Update M (3.7.0.82): with text selected, a list button works on every
+    // selected line
+    final listMarker = switch (action) {
+      EditorAction.bulletList => EditorListKind.bullet,
+      EditorAction.numberedList => EditorListKind.number,
+      EditorAction.checkbox => EditorListKind.check,
+      EditorAction.tickedCheckbox => EditorListKind.ticked,
+      _ => null,
+    };
+    if (listMarker != null &&
+        controller.selection.isValid &&
+        !controller.selection.isCollapsed) {
+      applyListToLines(controller, listMarker);
+      return;
+    }
     // Tapping a lit-up format button takes the formatting off (links keep
     // opening the link dialog)
     final format = formatOf(action);
@@ -624,6 +639,85 @@ class EditorButtons {
       case EditorAction.none:
         break;
     }
+  }
+
+  static final RegExp _listMarker =
+      RegExp(r'^(\s*)(-\s\[[ xX]\]\s|[-*+]\s|\d+[.)]\s)');
+
+  static EditorListKind? _kindOf(String marker) {
+    if (marker.startsWith('-') && marker.contains('[')) {
+      return marker.contains(RegExp(r'[xX]'))
+          ? EditorListKind.ticked
+          : EditorListKind.check;
+    }
+    if (RegExp(r'^\d').hasMatch(marker)) return EditorListKind.number;
+    return EditorListKind.bullet;
+  }
+
+  /// Update M: applies a list type to every line the selection touches
+  /// (partly selected lines count, blank lines are skipped). Numbers run
+  /// 1, 2, 3…; when every line already has that type it comes off; other
+  /// list markers are swapped. One change, so one undo.
+  static void applyListToLines(
+      TextEditingController controller, EditorListKind kind) {
+    final text = controller.text;
+    final selection = controller.selection;
+    final start = selection.start;
+    var end = selection.end;
+    // A selection ending right at the start of a line doesn't take that line
+    if (end > start && end > 0 && text[end - 1] == '\n') end -= 1;
+
+    final lineStart = start == 0 ? 0 : text.lastIndexOf('\n', start - 1) + 1;
+    final lastBreak = text.indexOf('\n', end);
+    final lineEnd = lastBreak < 0 ? text.length : lastBreak;
+    final lines = text.substring(lineStart, lineEnd).split('\n');
+
+    bool isTarget(String line) => line.trim().isNotEmpty;
+    bool sameKind(EditorListKind? found) =>
+        kind == EditorListKind.check || kind == EditorListKind.ticked
+            ? found == EditorListKind.check || found == EditorListKind.ticked
+            : found == kind;
+
+    final targets = [
+      for (final line in lines)
+        if (isTarget(line)) line
+    ];
+    if (targets.isEmpty) return;
+    final allHave = targets.every((line) {
+      final match = _listMarker.firstMatch(line);
+      return match != null && sameKind(_kindOf(match.group(2)!));
+    });
+
+    var number = 0;
+    final changed = [
+      for (final line in lines)
+        if (!isTarget(line))
+          line
+        else
+          () {
+            final match = _listMarker.firstMatch(line);
+            final indent =
+                match?.group(1) ?? RegExp(r'^\s*').stringMatch(line)!;
+            final body = match != null
+                ? line.substring(match.end)
+                : line.substring(indent.length);
+            if (allHave) return '$indent$body';
+            number++;
+            final marker = switch (kind) {
+              EditorListKind.bullet => '- ',
+              EditorListKind.number => '$number. ',
+              EditorListKind.check => '- [ ] ',
+              EditorListKind.ticked => '- [x] ',
+            };
+            return '$indent$marker$body';
+          }()
+    ].join('\n');
+
+    controller.value = TextEditingValue(
+      text: text.replaceRange(lineStart, lineEnd, changed),
+      selection: TextSelection(
+          baseOffset: lineStart, extentOffset: lineStart + changed.length),
+    );
   }
 
   /// Inserts the time on its own line, e.g. "11:55 AM", and leaves the
@@ -810,3 +904,6 @@ class CustomButtonIcon extends StatelessWidget {
     );
   }
 }
+
+/// The list types Update M applies across lines.
+enum EditorListKind { bullet, number, check, ticked }
