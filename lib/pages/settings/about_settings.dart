@@ -4,6 +4,7 @@
 
 import 'package:daily_you/config_provider.dart';
 import 'package:daily_you/device_info_service.dart';
+import 'package:daily_you/fork/about_popups.dart';
 import 'package:daily_you/theme_mode_provider.dart';
 import 'package:daily_you/widgets/app_dialog.dart';
 import 'package:daily_you/widgets/settings_icon_action.dart';
@@ -48,12 +49,10 @@ class _AboutSettingsState extends State<AboutSettings> {
                   title: AppLocalizations.of(context)!.settingsVersion,
                   leading: Icons.info_outline_rounded,
                   hint: DeviceInfoService().appInfo?.version ?? "0.0.0",
-                  icon: Icon(Icons.open_in_new_rounded),
-                  onPressed: () async {
-                    await launchUrl(
-                        Uri.https("github.com", "/Demizo/Daily_You/releases"),
-                        mode: LaunchMode.externalApplication);
-                  }),
+                  // What's new pop-up; the fork has no GitHub Releases
+                  // (3.7.0.83)
+                  icon: Icon(Icons.chevron_right_rounded),
+                  onPressed: () => AboutPopups.showWhatsNew(context)),
               onTap: () async {
                 versionTapCount += 1;
                 if (versionTapCount > 5) {
@@ -89,6 +88,12 @@ class _AboutSettingsState extends State<AboutSettings> {
                       Uri.https("github.com", "/ardentpessimist21/Daily_You"),
                       mode: LaunchMode.externalApplication);
                 }),
+            SettingsIconAction(
+                title: "Tips and Tricks",
+                leading: Icons.lightbulb_outline_rounded,
+                hint: "Things that are easy to miss",
+                icon: Icon(Icons.chevron_right_rounded),
+                onPressed: () => AboutPopups.showTips(context)),
             SettingsIconAction(
                 title: "Special Thanks",
                 leading: Icons.favorite_rounded,

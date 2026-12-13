@@ -56,6 +56,9 @@ const int _autoBackupMaxAttempts = 3;
 // Lets onTaskStopped wait for the running task's cleanup to actually finish
 Completer<void>? _autoBackupCleanupComplete;
 
+// Set when Android (not the user) stopped the running backup (3.7.0.83)
+bool _autoBackupStoppedBySystem = false;
+
 @pragma('vm:entry-point')
 void autoBackupCallbackDispatcher() {
   Workmanager().executeTask((taskName, inputData) async {
@@ -64,6 +67,7 @@ void autoBackupCallbackDispatcher() {
     await ConfigProvider.instance.init();
 
     _autoBackupCleanupComplete = Completer<void>();
+    _autoBackupStoppedBySystem = false;
     try {
       if (!ConfigProvider.instance.get(Settings.autoBackupEnabled)) {
         return true;
@@ -77,6 +81,7 @@ void autoBackupCallbackDispatcher() {
     }
   }, onTaskStopped: (taskName, stopReason) async {
     // Any system-initiated stop, not just a notification tap.
+    _autoBackupStoppedBySystem = true;
     await NotificationManager.instance.requestBackupCancel();
     await _autoBackupCleanupComplete?.future
         .timeout(const Duration(seconds: 10), onTimeout: () {});
@@ -86,6 +91,14 @@ void autoBackupCallbackDispatcher() {
 Future<bool> _runAutoBackupWithBoundedRetry() async {
   final prefs = await SharedPreferences.getInstance();
   final outcome = await BackupRestoreUtils.runAutoBackupAndNotify();
+
+  // Stopped by Android: WorkManager runs it again later on its own
+  if (outcome == AutoBackupOutcome.cancelled && _autoBackupStoppedBySystem) {
+    try {
+      await NotificationManager.instance.showBackupWaiting();
+    } catch (_) {}
+    return false;
+  }
 
   if (outcome != AutoBackupOutcome.failed) {
     await prefs.remove(_autoBackupRetryAttemptPrefsKey);
@@ -493,8 +506,11 @@ Future<void> armAutoBackupWork() async {
     _autoBackupPeriodicTaskName,
     frequency: interval.duration,
     existingWorkPolicy: ExistingPeriodicWorkPolicy.update,
+    // 3.7.0.83: no "device idle" condition. Android only lets idle jobs run
+    // in short sleep windows and stops them when one ends (or the phone
+    // wakes), which cut backups off partway.
     constraints: Constraints(
-      requiresDeviceIdle: true,
+      requiresBatteryNotLow: true,
       requiresCharging: requireCharging,
     ),
     foregroundServiceConfig: await _autoBackupForegroundServiceConfig(),

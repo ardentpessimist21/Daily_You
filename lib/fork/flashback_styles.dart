@@ -180,19 +180,18 @@ class FlashbackIconButton extends StatelessWidget {
       {super.key,
       this.anyStyle = false,
       this.color,
-      this.unseenColor,
-      this.unseenBackground});
+      this.unseenDot = false,
+      this.shadows});
 
-  /// The profile header keeps the sparkle in every flashback style, coloured
-  /// [unseenColor] until the list was opened today instead of a count badge
-  /// (3.7.0.80).
+  /// The profile header keeps the sparkle in every flashback style: plain,
+  /// the same colour as the gear, with a small red dot (like the Settings
+  /// sync dot) until the list was opened today (3.7.0.83).
   final bool anyStyle;
   final Color? color;
-  final Color? unseenColor;
+  final bool unseenDot;
 
-  /// Until opened today, the sparkle sits on a circle of this colour with a
-  /// small dot, so it reads on any cover photo (3.7.0.82).
-  final Color? unseenBackground;
+  /// Soft shadow so a white sparkle reads on any cover photo (3.7.0.83).
+  final List<Shadow>? shadows;
 
   static String _todayKey() {
     final now = DateTime.now();
@@ -214,54 +213,27 @@ class FlashbackIconButton extends StatelessWidget {
     final seenToday = config.get(Settings.flashbackIconSeenDay) == _todayKey();
     final l10n = AppLocalizations.of(context)!;
     return Builder(builder: (buttonContext) {
-      final accent = unseenColor;
-      final background = unseenBackground;
-      if (accent != null && background != null && !seenToday) {
-        // Bright sparkle on a soft circle, plus a dot (3.7.0.82)
+      if (unseenDot) {
         return IconButton(
           tooltip: l10n.flashbacksTitle,
-          onPressed: () => _showList(buttonContext, flashbacks),
-          icon: SizedBox(
-            width: 40,
-            height: 40,
-            child: Stack(
-              alignment: Alignment.center,
-              children: [
-                DecoratedBox(
-                  decoration:
-                      BoxDecoration(shape: BoxShape.circle, color: background),
-                  child: const SizedBox(width: 40, height: 40),
-                ),
-                Icon(Icons.auto_awesome_rounded, color: accent),
-                Positioned(
-                  right: 4,
-                  top: 4,
-                  child: Container(
-                    width: 9,
-                    height: 9,
-                    decoration: BoxDecoration(
-                      shape: BoxShape.circle,
-                      color: accent,
-                      border: Border.all(color: background, width: 1.5),
-                    ),
-                  ),
-                ),
-              ],
-            ),
+          color: color,
+          icon: Badge(
+            isLabelVisible: !seenToday,
+            smallSize: 9,
+            backgroundColor: Theme.of(buttonContext).colorScheme.error,
+            child: Icon(Icons.auto_awesome_rounded, shadows: shadows),
           ),
-          padding: EdgeInsets.zero,
+          onPressed: () => _showList(buttonContext, flashbacks),
         );
       }
       return IconButton(
         tooltip: l10n.flashbacksTitle,
-        color: accent != null && !seenToday ? accent : color,
-        icon: accent != null
-            ? const Icon(Icons.auto_awesome_rounded)
-            : Badge(
-                isLabelVisible: !seenToday,
-                label: Text('${flashbacks.length}'),
-                child: const Icon(Icons.auto_awesome_rounded),
-              ),
+        color: color,
+        icon: Badge(
+          isLabelVisible: !seenToday,
+          label: Text('${flashbacks.length}'),
+          child: const Icon(Icons.auto_awesome_rounded),
+        ),
         onPressed: () => _showList(buttonContext, flashbacks),
       );
     });

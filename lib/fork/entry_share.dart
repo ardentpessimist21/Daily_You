@@ -45,6 +45,7 @@ class EntryShare {
 
   static Future<void> share(BuildContext context, List<Entry> entries) async {
     if (entries.isEmpty) return;
+    final messenger = ScaffoldMessenger.maybeOf(context);
     final text = textForAll(
         entries,
         (entry) =>
@@ -65,6 +66,14 @@ class EntryShare {
                 attachmentMimeType(attachment.filePath, attachment.type)));
         fileNames.add(attachment.filePath);
       }
+    }
+    // Many apps (Messenger, Telegram with several photos…) keep only the
+    // photos and drop the text, so it also goes on the clipboard (3.7.0.83).
+    if (files.isNotEmpty) {
+      await Clipboard.setData(ClipboardData(text: text));
+      messenger?.showSnackBar(const SnackBar(
+          content: Text("Text copied — paste it if it's missing"),
+          duration: Duration(seconds: 3)));
     }
     // share_plus rejects an empty file list, so text-only entries pass no
     // files at all.

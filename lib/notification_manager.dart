@@ -153,45 +153,65 @@ class NotificationManager {
     setOnThisDayAlarm(firstSet: true);
   }
 
-  AndroidFlutterLocalNotificationsPlugin get _android =>
-      _notifications!.resolvePlatformSpecificImplementation<
-          AndroidFlutterLocalNotificationsPlugin>()!;
-
+  // 3.7.0.83: progress is a plain notification on the same id WorkManager's
+  // foreground service uses, so it updates that one notification. No second
+  // foreground service: the plugin's one restarted itself after Android
+  // stopped a backup, stuck at 0% and crash-looped once the daily dataSync
+  // allowance ran out.
   Future<void> showBackupProgress(int percent, String title,
       {String? cancelLabel}) async {
-    await _android.startForegroundService(
+    await _notifications!.show(
       id: backupNotificationId,
       title: title,
-      notificationDetails: AndroidNotificationDetails(
-        backupNotificationChannelId,
-        title,
-        icon: '@drawable/ic_notification',
-        importance: Importance.low,
-        priority: Priority.low,
-        showProgress: true,
-        maxProgress: 100,
-        progress: percent,
-        onlyAlertOnce: true,
-        actions: cancelLabel == null
-            ? null
-            : [
-                AndroidNotificationAction(
-                  backupCancelActionId,
-                  cancelLabel,
-                  showsUserInterface: false,
-                ),
-              ],
+      body: null,
+      notificationDetails: NotificationDetails(
+        android: AndroidNotificationDetails(
+          backupNotificationChannelId,
+          backupNotificationChannelId,
+          icon: '@drawable/ic_notification',
+          importance: Importance.low,
+          priority: Priority.low,
+          showProgress: true,
+          maxProgress: 100,
+          progress: percent,
+          onlyAlertOnce: true,
+          actions: cancelLabel == null
+              ? null
+              : [
+                  AndroidNotificationAction(
+                    backupCancelActionId,
+                    cancelLabel,
+                    showsUserInterface: false,
+                  ),
+                ],
+        ),
       ),
-      foregroundServiceTypes: const {
-        AndroidServiceForegroundType.foregroundServiceTypeDataSync
-      },
     );
   }
 
-  Future<void> stopBackupProgress() => _android.stopForegroundService();
+  Future<void> stopBackupProgress() =>
+      _notifications!.cancel(id: backupNotificationId);
+
+  /// Android stopped the backup (sleep, battery, its own limits); WorkManager
+  /// runs it again later, so say so instead of leaving a frozen bar.
+  Future<void> showBackupWaiting() async {
+    await _notifications!.show(
+        id: backupNotificationId,
+        title: 'Backup paused',
+        body: "It'll try again later.",
+        notificationDetails: const NotificationDetails(
+            android: AndroidNotificationDetails(
+          backupNotificationChannelId,
+          backupNotificationChannelId,
+          icon: '@drawable/ic_notification',
+          importance: Importance.low,
+          priority: Priority.low,
+          timeoutAfter: 6 * 60 * 60 * 1000,
+        )),
+        payload: DateTime.now().toIso8601String());
+  }
 
   Future<void> showBackupFailed(String title) async {
-    await _android.stopForegroundService();
     await _notifications!.show(
         id: backupNotificationId,
         title: title,

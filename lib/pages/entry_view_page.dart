@@ -290,7 +290,8 @@ class _EntryViewPageState extends State<EntryViewPage> {
   Widget _addEntryButton(BuildContext context, Entry entry) {
     return IconButton(
       tooltip: AppLocalizations.of(context)!.timelineAddEntry,
-      icon: const Icon(Icons.add_rounded),
+      // Thin glyph: a touch larger so it matches its neighbours (3.7.0.83)
+      icon: const Icon(Icons.add_rounded, size: 28),
       onPressed: () async {
         // Leaving it goes to the new entry's view, then back here
         // (3.7.0.41)
@@ -323,8 +324,8 @@ class _EntryViewPageState extends State<EntryViewPage> {
             ? localizations.favouriteRemove
             : localizations.favouriteAdd,
         icon: isFavourite
-            ? const Icon(Icons.star_rounded, color: Color(0xFFF2B33D))
-            : const Icon(Icons.star_outline_rounded),
+            ? const Icon(Icons.star_rounded, size: 26, color: Color(0xFFF2B33D))
+            : const Icon(Icons.star_outline_rounded, size: 26),
         onPressed: () => Favourites.toggle(id),
       );
     });

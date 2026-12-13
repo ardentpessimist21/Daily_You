@@ -364,7 +364,6 @@ class _OpenContent extends StatelessWidget {
   final bool lightRight;
   final bool hasCover;
 
-  static const Color _dark = Color(0xFF1F1A23);
 
   @override
   Widget build(BuildContext context) {
@@ -376,25 +375,23 @@ class _OpenContent extends StatelessWidget {
     final title = name.isNotEmpty ? name : (greeting ?? l10n.pageHomeTitle);
     final subtitle = name.isNotEmpty ? greeting : null;
 
-    final leftColor =
-        !hasCover ? scheme.onPrimary : (lightLeft ? _dark : Colors.white);
-    final rightColor =
-        !hasCover ? scheme.onPrimary : (lightRight ? _dark : Colors.white);
+    // On a cover: always white with a soft shadow, whatever the photo
+    // (3.7.0.83, was black or white picked per side)
+    final leftColor = hasCover ? Colors.white : scheme.onPrimary;
+    final rightColor = hasCover ? Colors.white : scheme.onPrimary;
+    final iconShadows =
+        hasCover ? const [Shadow(color: Color(0x8C000000), blurRadius: 8)] : null;
     final bell = MobileScaffold.notificationButton(color: rightColor);
 
-    // Bright accent on a soft dark circle until opened today (3.7.0.82)
-    final sparkleAccent = HSLColor.fromColor(scheme.primary)
-        .withLightness(0.82)
-        .toColor();
-    const sparkleCircle = Color(0x8C1D1B20);
     // With Chips or Cards the sparkle sits beside the gear; Icon style
-    // keeps it top-left (3.7.0.82)
+    // keeps it top-left (3.7.0.82). Plain with a red dot until opened today
+    // (3.7.0.83)
     final sparkleRight = FlashbackStyle.current != FlashbackStyle.icon;
     Widget sparkle(Color color) => FlashbackIconButton(
           anyStyle: true,
           color: color,
-          unseenColor: sparkleAccent,
-          unseenBackground: sparkleCircle,
+          unseenDot: true,
+          shadows: iconShadows,
         );
 
     return LayoutBuilder(builder: (context, constraints) {
@@ -417,7 +414,9 @@ class _OpenContent extends StatelessWidget {
                 if (bell != null) bell,
                 IconButton(
                   color: rightColor,
-                  icon: const ReviewDot(child: Icon(Icons.settings_rounded)),
+                  icon: ReviewDot(
+                      child:
+                          Icon(Icons.settings_rounded, shadows: iconShadows)),
                   onPressed: MobileScaffold.openSettings,
                 ),
               ],
@@ -876,11 +875,7 @@ class _FoldedBar extends StatelessWidget {
                 : Text(l10n.pageHomeTitle),
           ),
         ),
-        FlashbackIconButton(
-          anyStyle: true,
-          unseenColor: theme.colorScheme.primary,
-          unseenBackground: theme.colorScheme.secondaryContainer,
-        ),
+        const FlashbackIconButton(anyStyle: true, unseenDot: true),
         if (bell != null) bell,
         IconButton(
           icon: const ReviewDot(child: Icon(Icons.settings_rounded)),

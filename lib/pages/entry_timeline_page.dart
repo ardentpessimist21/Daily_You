@@ -271,7 +271,7 @@ class _EntryTimelinePageState extends State<EntryTimelinePage> {
                   if (addEntryDate != null)
                     IconButton(
                       tooltip: localizations.timelineAddEntry,
-                      icon: const Icon(Icons.add_rounded),
+                      icon: const Icon(Icons.add_rounded, size: 28),
                       onPressed: () => _addEntry(addEntryDate),
                     ),
                   const SizedBox(width: 4),

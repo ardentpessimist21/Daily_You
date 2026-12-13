@@ -125,12 +125,16 @@ class _EntryTextFieldState extends State<EntryTextField> {
             : Text.rich(
                 TextSpan(children: [
                   TextSpan(text: widget.hintText),
-                  TextSpan(
-                    text: '  ↵',
-                    style: TextStyle(
-                      fontStyle: FontStyle.normal,
-                      fontSize: 14,
-                      color: theme.colorScheme.outline,
+                  // A real ↵ icon at the prompt's text size (3.7.0.83)
+                  WidgetSpan(
+                    alignment: PlaceholderAlignment.middle,
+                    child: Padding(
+                      padding: const EdgeInsets.only(left: 8),
+                      child: Icon(
+                        Icons.keyboard_return_rounded,
+                        size: baseStyle.fontSize ?? 18,
+                        color: theme.colorScheme.outline,
+                      ),
                     ),
                   ),
                 ]),
