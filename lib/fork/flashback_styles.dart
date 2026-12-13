@@ -26,10 +26,21 @@ class FlashbackStyle {
       ConfigProvider.instance.get(Settings.flashbackStyle);
 }
 
+/// Opening any flashback (✨ list, a chip, a card, On this day) counts as
+/// seen today, so the ✨ dot clears (3.7.0.84).
+void markFlashbacksSeenToday() {
+  final now = DateTime.now();
+  final key = '${now.year}-${now.month}-${now.day}';
+  if (ConfigProvider.instance.get(Settings.flashbackIconSeenDay) != key) {
+    ConfigProvider.instance.set(Settings.flashbackIconSeenDay, key);
+  }
+}
+
 /// Opens the timeline of entries written on [referenceDate]'s day in past
 /// years.
 Future<void> openOnThisDayTimeline(
     BuildContext context, DateTime referenceDate) async {
+  markFlashbacksSeenToday();
   final isJalali = TimeManager.isJalaliCalendar(context);
   final refYear = TimeManager.calendarYearOf(referenceDate, isJalali);
 
@@ -54,6 +65,7 @@ Future<void> openOnThisDayTimeline(
 /// Opens a flashback the same way whichever style it's shown in: a single
 /// entry opens directly, several open as a timeline.
 Future<void> openFlashback(BuildContext context, Flashback flashback) async {
+  markFlashbacksSeenToday();
   if (flashback.isMultiEntry && flashback.isOnThisDay) {
     await NotificationManager.instance.dismissOnThisDayNotification();
     if (!context.mounted) return;
@@ -241,7 +253,7 @@ class FlashbackIconButton extends StatelessWidget {
 
   Future<void> _showList(
       BuildContext buttonContext, List<Flashback> flashbacks) async {
-    ConfigProvider.instance.set(Settings.flashbackIconSeenDay, _todayKey());
+    markFlashbacksSeenToday();
 
     final box = buttonContext.findRenderObject() as RenderBox;
     final overlay =

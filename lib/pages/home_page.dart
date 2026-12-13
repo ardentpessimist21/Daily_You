@@ -190,6 +190,7 @@ class _HomePageState extends State<HomePage>
   }
 
   Future<void> _openOnThisDayTimeline(DateTime referenceDate) async {
+    markFlashbacksSeenToday();
     final isJalali = TimeManager.isJalaliCalendar(context);
     final refYear = TimeManager.calendarYearOf(referenceDate, isJalali);
 

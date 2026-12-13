@@ -383,10 +383,10 @@ class _OpenContent extends StatelessWidget {
         hasCover ? const [Shadow(color: Color(0x8C000000), blurRadius: 8)] : null;
     final bell = MobileScaffold.notificationButton(color: rightColor);
 
-    // With Chips or Cards the sparkle sits beside the gear; Icon style
-    // keeps it top-left (3.7.0.82). Plain with a red dot until opened today
-    // (3.7.0.83)
-    final sparkleRight = FlashbackStyle.current != FlashbackStyle.icon;
+    // Only Icon style shows the sparkle on the open header (top-left); with
+    // Chips or Cards the flashbacks are already on screen (3.7.0.84). Plain
+    // with a red dot until opened today (3.7.0.83)
+    final showSparkle = FlashbackStyle.current == FlashbackStyle.icon;
     Widget sparkle(Color color) => FlashbackIconButton(
           anyStyle: true,
           color: color,
@@ -398,7 +398,7 @@ class _OpenContent extends StatelessWidget {
       final content = constraints.maxHeight - topPadding;
       return Stack(
         children: [
-          if (!sparkleRight)
+          if (showSparkle)
             Positioned(
               top: topPadding + 4,
               left: 4,
@@ -410,7 +410,6 @@ class _OpenContent extends StatelessWidget {
             child: Row(
               mainAxisSize: MainAxisSize.min,
               children: [
-                if (sparkleRight) sparkle(rightColor),
                 if (bell != null) bell,
                 IconButton(
                   color: rightColor,
@@ -558,8 +557,16 @@ class _Avatar extends StatelessWidget {
   final double size;
   final double border;
 
+  // Listens for the photo itself: the Chips/Cards header builds this as a
+  // const widget, which never rebuilt once the photo folder was found after
+  // a cold start, so the picture stayed blank (3.7.0.84)
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context) => ValueListenableBuilder<int>(
+        valueListenable: ProfilePhotos.revision,
+        builder: (context, _, __) => _build(context),
+      );
+
+  Widget _build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
     final dpr = MediaQuery.devicePixelRatioOf(context);
     final file = ProfilePhotos.fileFor(ProfilePhotoKind.picture);

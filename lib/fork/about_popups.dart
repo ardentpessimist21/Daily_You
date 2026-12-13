@@ -12,6 +12,8 @@ class AboutPopups {
   static const String whatsNew = '''3.7.0.84 · Dec 2026
 • Slower stats animation: the number rolls, the +N holds, then floats away
 • Logs in the header opens the Statistics Logs page
+• Chips and Cards: no ✨ on the open header; any flashback clears the dot
+• Profile picture no longer goes blank after closing the app
 
 3.7.0.83 · Dec 13
 • Daily backups no longer stop while the phone sleeps
