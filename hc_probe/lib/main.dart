@@ -77,6 +77,11 @@ class _ProbePageState extends State<ProbePage> {
   Map<HealthDataType, String> errors = {};
   List<MapEntry<DateTime, int?>> stepsByDay = [];
   DateTime? oldestFound;
+  // Per-workout figures worked out from the raw records (see _workoutStats).
+  Map<HealthDataPoint, WorkoutStats> statsFor = {};
+  // Sleep sessions with duplicates removed (see _dedupeSleep).
+  List<HealthDataPoint> sleepKept = [];
+  int sleepDuplicates = 0;
 
   @override
   void initState() {
@@ -144,6 +149,9 @@ class _ProbePageState extends State<ProbePage> {
       errors = {};
       stepsByDay = [];
       oldestFound = null;
+      statsFor = {};
+      sleepKept = [];
+      sleepDuplicates = 0;
     });
     final now = DateTime.now();
     final start = DateTime(now.year, now.month, now.day)
@@ -179,7 +187,91 @@ class _ProbePageState extends State<ProbePage> {
       } catch (_) {}
       stepsByDay.add(MapEntry(d, total));
     }
+
+    // Workout figures from the workout's own app only, plus Health Connect's
+    // de-duplicated step total for the same time, for comparison.
+    statsFor = {};
+    for (final w in (byType[HealthDataType.WORKOUT] ?? []).take(30)) {
+      final s = _workoutStats(w);
+      try {
+        s.hcSteps = await health.getTotalStepsInInterval(w.dateFrom, w.dateTo);
+      } catch (_) {}
+      statsFor[w] = s;
+    }
+    _dedupeSleep();
     setState(() => loading = false);
+  }
+
+  // ---------- working out the numbers ----------
+
+  bool _sameSource(HealthDataPoint a, HealthDataPoint b) =>
+      a.sourceId.isNotEmpty ? a.sourceId == b.sourceId : a.sourceName == b.sourceName;
+
+  num _numeric(HealthDataPoint p) =>
+      p.value is NumericHealthValue ? (p.value as NumericHealthValue).numericValue : 0;
+
+  /// Adds up [type] records from the workout's own app inside the workout.
+  /// A record that only partly overlaps counts for the overlapping share.
+  double _sumInside(HealthDataType type, HealthDataPoint w) {
+    var total = 0.0;
+    for (final p in byType[type] ?? const <HealthDataPoint>[]) {
+      if (!_sameSource(p, w)) continue;
+      final from = p.dateFrom.isAfter(w.dateFrom) ? p.dateFrom : w.dateFrom;
+      final to = p.dateTo.isBefore(w.dateTo) ? p.dateTo : w.dateTo;
+      final whole = p.dateTo.difference(p.dateFrom).inMilliseconds;
+      if (whole <= 0) {
+        // A single moment: counts if it falls inside the workout.
+        if (!p.dateFrom.isBefore(w.dateFrom) && !p.dateFrom.isAfter(w.dateTo)) {
+          total += _numeric(p);
+        }
+        continue;
+      }
+      final overlap = to.difference(from).inMilliseconds;
+      if (overlap <= 0) continue;
+      total += _numeric(p) * overlap / whole;
+    }
+    return total;
+  }
+
+  WorkoutStats _workoutStats(HealthDataPoint w) {
+    final s = WorkoutStats();
+    final v = w.value is WorkoutHealthValue ? w.value as WorkoutHealthValue : null;
+    s.oldDistance = v?.totalDistance;
+    s.oldSteps = v?.totalSteps;
+    s.distance = _sumInside(HealthDataType.DISTANCE_DELTA, w);
+    s.steps = _sumInside(HealthDataType.STEPS, w).round();
+    s.activeKcal = _sumInside(HealthDataType.ACTIVE_ENERGY_BURNED, w);
+    final hr = <num>[];
+    for (final p in byType[HealthDataType.HEART_RATE] ?? const <HealthDataPoint>[]) {
+      if (!_sameSource(p, w)) continue;
+      if (p.dateFrom.isBefore(w.dateFrom) || p.dateFrom.isAfter(w.dateTo)) continue;
+      hr.add(_numeric(p));
+    }
+    if (hr.isNotEmpty) {
+      s.hrCount = hr.length;
+      s.hrAvg = hr.reduce((a, b) => a + b) / hr.length;
+      s.hrMax = hr.reduce((a, b) => a > b ? a : b);
+    }
+    return s;
+  }
+
+  /// Mi Fitness sometimes writes a night twice (same start, different end).
+  /// Keep the longest session where sessions from the same app overlap.
+  void _dedupeSleep() {
+    final all = [...(byType[HealthDataType.SLEEP_SESSION] ?? <HealthDataPoint>[])];
+    all.sort((a, b) => b.dateTo.difference(b.dateFrom)
+        .compareTo(a.dateTo.difference(a.dateFrom)));
+    final kept = <HealthDataPoint>[];
+    for (final p in all) {
+      final clash = kept.any((k) =>
+          _sameSource(k, p) &&
+          p.dateFrom.isBefore(k.dateTo) &&
+          p.dateTo.isAfter(k.dateFrom));
+      if (!clash) kept.add(p);
+    }
+    sleepDuplicates = all.length - kept.length;
+    kept.sort((a, b) => b.dateFrom.compareTo(a.dateFrom));
+    sleepKept = kept;
   }
 
   void _snack(String m) =>
@@ -194,6 +286,19 @@ class _ProbePageState extends State<ProbePage> {
 
   String _km(num? metres) =>
       metres == null ? '—' : '${(metres / 1000).toStringAsFixed(2)} km';
+
+  /// Minutes and seconds per km, written like Mi Fitness (12'34").
+  String _pace(HealthDataPoint w, double metres) {
+    if (metres < 10) return '—';
+    final secPerKm = w.dateTo.difference(w.dateFrom).inSeconds / (metres / 1000);
+    final m = secPerKm ~/ 60, s = (secPerKm % 60).floor();
+    return "$m'${s.toString().padLeft(2, '0')}\"";
+  }
+
+  String _statsLine(HealthDataPoint w, WorkoutStats st) =>
+      '${_km(st.distance)} · ${st.steps} steps · pace ${_pace(w, st.distance)} · '
+      'active ${st.activeKcal.round()} kcal · '
+      'HR ${st.hrAvg == null ? '—' : 'avg ${st.hrAvg!.round()} / max ${st.hrMax!.round()} (${st.hrCount} readings)'}';
 
   String _num(HealthValue v) {
     if (v is NumericHealthValue) {
@@ -254,22 +359,22 @@ class _ProbePageState extends State<ProbePage> {
     final w = byType[HealthDataType.WORKOUT] ?? [];
     if (w.isNotEmpty) {
       b.writeln();
-      b.writeln('WORKOUTS (latest 15)');
+      b.writeln('WORKOUTS (latest 15) — figures from the workout\'s own app only');
       for (final p in w.take(15)) {
-        final v = p.value is WorkoutHealthValue
-            ? p.value as WorkoutHealthValue
-            : null;
         b.writeln('- ${dayFmt.format(p.dateFrom)} · ${_workoutType(p)} · '
             '${timeFmt.format(p.dateFrom)}–${timeFmt.format(p.dateTo)} '
-            '(${_dur(p.dateTo.difference(p.dateFrom))}) · '
-            'distance ${_km(v?.totalDistance)} · steps ${v?.totalSteps ?? '—'} · '
-            'kcal ${v?.totalEnergyBurned ?? '—'} · ${p.sourceName}');
+            '(${_dur(p.dateTo.difference(p.dateFrom))}) · ${p.sourceName}');
+        final st = statsFor[p];
+        if (st == null) continue;
+        b.writeln('    ${_statsLine(p, st)}');
+        b.writeln('    HC de-duplicated steps: ${st.hcSteps ?? '—'} · '
+            'old probe: ${_km(st.oldDistance)}, ${st.oldSteps ?? '—'} steps');
       }
     }
-    final s = byType[HealthDataType.SLEEP_SESSION] ?? [];
+    final s = sleepKept;
     if (s.isNotEmpty) {
       b.writeln();
-      b.writeln('SLEEP (latest 10)');
+      b.writeln('SLEEP (latest 10, $sleepDuplicates duplicate${sleepDuplicates == 1 ? '' : 's'} removed)');
       for (final p in s.take(10)) {
         b.writeln('- ${dayFmt.format(p.dateTo)} · '
             '${timeFmt.format(p.dateFrom)}–${timeFmt.format(p.dateTo)} '
@@ -291,9 +396,12 @@ class _ProbePageState extends State<ProbePage> {
     final parts = <String>[];
     for (final t in sleepStages) {
       var mins = 0;
+      final seen = <String>{}; // the same stage written twice counts once
       for (final p in byType[t] ?? const <HealthDataPoint>[]) {
+        if (!_sameSource(p, session)) continue;
         if (!p.dateFrom.isBefore(session.dateFrom) &&
-            !p.dateTo.isAfter(session.dateTo)) {
+            !p.dateTo.isAfter(session.dateTo) &&
+            seen.add('${p.dateFrom.millisecondsSinceEpoch}-${p.dateTo.millisecondsSinceEpoch}')) {
           mins += p.dateTo.difference(p.dateFrom).inMinutes;
         }
       }
@@ -471,12 +579,12 @@ class _ProbePageState extends State<ProbePage> {
         Card(
           child: ListTile(
             leading: const Icon(Icons.directions_walk),
-            title: Text('${_workoutType(p)} · ${_km(p.value is WorkoutHealthValue ? (p.value as WorkoutHealthValue).totalDistance : null)}'),
-            subtitle: Text('${dayFmt.format(p.dateFrom)}\n'
-                '${timeFmt.format(p.dateFrom)}–${timeFmt.format(p.dateTo)} · '
-                '${_dur(p.dateTo.difference(p.dateFrom))}'
-                '${p.value is WorkoutHealthValue && (p.value as WorkoutHealthValue).totalSteps != null ? ' · ${(p.value as WorkoutHealthValue).totalSteps} steps' : ''}'
-                '\n${p.sourceName}'),
+            title: Text('${_workoutType(p)} · ${dayFmt.format(p.dateFrom)}'),
+            subtitle: Text('${timeFmt.format(p.dateFrom)}–${timeFmt.format(p.dateTo)} · '
+                '${_dur(p.dateTo.difference(p.dateFrom))}\n'
+                '${statsFor[p] == null ? '' : '${_statsLine(p, statsFor[p]!)}\n'
+                    'HC de-duplicated steps: ${statsFor[p]!.hcSteps ?? '—'}\n'}'
+                '${p.sourceName}'),
             isThreeLine: true,
           ),
         ),
@@ -484,9 +592,14 @@ class _ProbePageState extends State<ProbePage> {
   }
 
   List<Widget> _sleepTiles() {
-    final s = byType[HealthDataType.SLEEP_SESSION] ?? [];
+    final s = sleepKept;
     if (s.isEmpty) return [const Text('No sleep sessions in this range.')];
     return [
+      if (sleepDuplicates > 0)
+        Padding(
+          padding: const EdgeInsets.only(bottom: 8),
+          child: Text('$sleepDuplicates duplicate night${sleepDuplicates == 1 ? '' : 's'} removed (kept the longest).'),
+        ),
       for (final p in s.take(30))
         Card(
           child: ListTile(
@@ -499,4 +612,17 @@ class _ProbePageState extends State<ProbePage> {
         ),
     ];
   }
+}
+
+/// Workout figures worked out from the raw Health Connect records.
+class WorkoutStats {
+  double distance = 0; // metres, workout's own app only
+  int steps = 0;
+  double activeKcal = 0;
+  double? hrAvg;
+  num? hrMax;
+  int hrCount = 0;
+  int? hcSteps; // Health Connect's de-duplicated total for the same time
+  num? oldDistance; // what the plugin's workout summary said (old probe)
+  int? oldSteps;
 }
