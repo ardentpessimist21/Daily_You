@@ -731,14 +731,16 @@ class _Stats extends StatelessWidget {
             () => push(
                 const StatsGalleryPage(preset: GalleryPreset(moods: {2})))),
         divider,
-        cell('LOGS', logs, rises[2], () => MobileScaffold.showTab(1)),
+        // The Statistics Logs page, like Statistics' own count (3.7.0.83)
+        cell('LOGS', logs, rises[2], () => push(const StatsGalleryPage())),
       ],
     );
   }
 }
 
 /// A stat that rolls up from its old value with a small bounce, while a
-/// "+1" floats up beside it and fades (3.7.0.82).
+/// "+1" holds beside it, then floats up and fades (3.7.0.82, slower in
+/// 3.7.0.83).
 class _RollingNumber extends StatefulWidget {
   const _RollingNumber({
     super.key,
@@ -762,7 +764,7 @@ class _RollingNumber extends StatefulWidget {
 class _RollingNumberState extends State<_RollingNumber>
     with SingleTickerProviderStateMixin {
   late final AnimationController _controller = AnimationController(
-      vsync: this, duration: const Duration(milliseconds: 1500));
+      vsync: this, duration: const Duration(milliseconds: 5000));
   int? _from;
 
   @override
@@ -800,13 +802,16 @@ class _RollingNumberState extends State<_RollingNumber>
       builder: (context, _) {
         final from = _from;
         if (from == null || !_controller.isAnimating) return newText;
-        final v = _controller.value;
+        // Slower (3.7.0.83), about 5 s in all: the number rolls for about
+        // 1 s, the +N holds still for 2.5 s, then floats up and fades
+        final ms = _controller.value * 5000;
         // Roll: waits a beat, slides up past the line, settles back
-        final roll = Curves.easeOutBack
-            .transform(((v - 0.13) / 0.6).clamp(0.0, 1.0));
-        // +1: fades in, floats up and away
-        final p = ((v - 0.3) / 0.7).clamp(0.0, 1.0);
-        final plusOpacity = p < 0.2 ? p / 0.2 : (1 - p) / 0.8;
+        final roll =
+            Curves.easeOutBack.transform(((ms - 100) / 1000).clamp(0.0, 1.0));
+        // +N: fades in as the roll ends, holds, then floats up and away
+        final fadeIn = ((ms - 800) / 300).clamp(0.0, 1.0);
+        final p = Curves.easeIn.transform(((ms - 3600) / 1400).clamp(0.0, 1.0));
+        final plusOpacity = fadeIn * (1 - p);
         return Stack(
           clipBehavior: Clip.none,
           children: [

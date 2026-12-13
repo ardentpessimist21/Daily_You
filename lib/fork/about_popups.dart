@@ -9,7 +9,11 @@ import 'package:material_ui/material_ui.dart';
 /// About's plain-text pop-ups (3.7.0.83): What's new from the Version row,
 /// and Tips and Tricks. Keep both up to date with every build.
 class AboutPopups {
-  static const String whatsNew = '''3.7.0.83 · Dec 2026
+  static const String whatsNew = '''3.7.0.84 · Dec 2026
+• Slower stats animation: the number rolls, the +N holds, then floats away
+• Logs in the header opens the Statistics Logs page
+
+3.7.0.83 · Dec 13
 • Daily backups no longer stop while the phone sleeps
 • No more backup notification stuck at 0%, and no crash loop
 • Sharing an entry with photos also copies its text
@@ -111,7 +115,7 @@ Earlier · Oct 2026
 • Swipe the calendar to fold the header
 • Drag the folded greeting bar down to open the header
 • Long-press a day for its menu
-• Tap Streak, Great Days or Logs to see them
+• Tap Streak, Great Days or Logs to see them in Statistics
 
 Editor
 • Press Enter on an empty entry to insert the prompt as a heading
