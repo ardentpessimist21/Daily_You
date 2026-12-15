@@ -147,8 +147,19 @@ class _AddEditEntryPageState extends State<AddEditEntryPage>
 
   // Picked once per new entry so it doesn't change while you look at it
   late final String? _writingPrompt = widget.entry == null
-      ? WritingPrompts.pick(Localizations.localeOf(context).languageCode)
+      ? WritingPrompts.pick(Localizations.localeOf(context).languageCode,
+          at: _promptTime())
       : null;
+
+  // The new entry's own time when it was given one (a backdated entry at
+  // 11 pm), else now; a bare date (midnight) means "now's time" (3.7.0.84)
+  DateTime _promptTime() {
+    final given = widget.overrideCreateDate;
+    if (given == null || (given.hour == 0 && given.minute == 0)) {
+      return DateTime.now();
+    }
+    return given;
+  }
   bool _deletingEntry = false;
   bool _newEntry = false;
   bool _creatingNewEntry = false;
