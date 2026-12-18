@@ -38,6 +38,13 @@ const Map<String, String> _bringBackLabels = {
   'never': 'Never (bring it back yourself)',
 };
 
+// How far in from the edge the floating button can be grabbed (3.7.0.85)
+const Map<String, String> _touchAreaLabels = {
+  'normal': 'Normal',
+  'wide': 'Wide',
+  'extra': 'Extra wide',
+};
+
 const Map<String, String> _modeLabels = {
   'random': 'Random times',
   'fixed': 'Fixed times',
@@ -391,6 +398,29 @@ class _QuickEntrySettingsState extends State<QuickEntrySettings>
               onChanged: (on) => _setFloating(on),
             ),
             _dimmed(floatingOn, _transparencyRow()),
+            // 3.7.0.85: how far in it can be grabbed, and moving it out of
+            // the keyboard's way
+            _dimmed(
+              floatingOn,
+              _menuRow<String>(
+                icon: Icons.touch_app_outlined,
+                title: 'Touch area',
+                hint: 'How far in you can grab it from the edge',
+                value: config.get<String>(Settings.floatingTouchArea),
+                labels: _touchAreaLabels,
+                onSelected: (value) => _set(Settings.floatingTouchArea, value),
+              ),
+            ),
+            _dimmed(
+              floatingOn,
+              SettingsToggle(
+                title: 'Move above keyboard',
+                hint: 'Slides up while a keyboard is open, then back down',
+                leading: Icons.keyboard_outlined,
+                value: config.get<bool>(Settings.floatingAboveKeyboard),
+                onChanged: (on) => _set(Settings.floatingAboveKeyboard, on),
+              ),
+            ),
             _dimmed(
               floatingOn,
               SettingsToggle(

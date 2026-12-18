@@ -9,12 +9,23 @@ import 'package:material_ui/material_ui.dart';
 /// About's plain-text pop-ups (3.7.0.83): What's new from the Version row,
 /// and Tips and Tricks. Keep both up to date with every build.
 class AboutPopups {
-  static const String whatsNew = '''3.7.0.84 · Dec 2026
+  static const String whatsNew = '''3.7.0.85 · Dec 2026
+• Prompts follow the time of day: plans and dreams in the morning, skipped tasks before midnight
+• About 60 prompts, plus Monday, Friday and Sunday ones and a monthly review
+• Special prompts on your birthday, New Year and the first entry of a month
+• "It's been 4 days. What's happened since?" after a break
+• Pick a mood and the prompt follows it
+• 🔀 swaps the prompt; the last 10 you saw are skipped
+• Prompt packs in Settings › Writing prompts: Gratitude, Work, Health, Reflection, Quotable Quotes
+• Floating button: wider touch area that wins over the back swipe, with a Touch area setting
+• Floating button moves above the keyboard
+• Settings › Quick entry tidied up
+
+3.7.0.84 · Dec 18
 • Slower stats animation: the number rolls, the +N holds, then floats away
-• Logs in the header opens the Statistics Logs page
+• Logs in the header opens your logs list
 • Chips and Cards: no ✨ on the open header; any flashback clears the dot
 • Profile picture no longer goes blank after closing the app
-• Prompts follow the time of day: plans and dreams in the morning, skipped tasks before midnight
 
 3.7.0.83 · Dec 13
 • Daily backups no longer stop while the phone sleeps
@@ -122,6 +133,7 @@ Earlier · Oct 2026
 
 Editor
 • Press Enter on an empty entry to insert the prompt as a heading
+• Tap 🔀 for another prompt, or pick a mood for one that fits it
 • Select several lines, then tap a list button
 • Long-press a toolbar button for its second action
 
@@ -140,7 +152,8 @@ Sharing
 
 Quick entry
 • Long-press the floating button for Photo, Video, Audio or Daily You
-• Drag the floating button to ✕ to hide it''';
+• Drag the floating button to ✕ to hide it
+• Swipes on the floating button move it instead of going Back; set how far in it can be grabbed in Settings › Quick entry''';
 
   static Future<void> showWhatsNew(BuildContext context) => _show(
       context,

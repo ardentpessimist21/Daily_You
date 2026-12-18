@@ -45,6 +45,8 @@ object FloatingButton {
     private const val BADGE_START = "badgeStart"
     private const val BADGE_END = "badgeEnd"
     private const val NUDGE = "nudge"
+    private const val TOUCH_AREA = "touchArea"
+    private const val ABOVE_KEYBOARD = "aboveKeyboard"
 
     // State
     private const val SIDE_RIGHT = "sideRight"
@@ -138,6 +140,8 @@ object FloatingButton {
             putInt(BADGE_START, ((config["badgeStart"] as? Number)?.toInt() ?: 9 * 60).coerceIn(0, 24 * 60 - 1))
             putInt(BADGE_END, ((config["badgeEnd"] as? Number)?.toInt() ?: 21 * 60).coerceIn(0, 24 * 60 - 1))
             putBoolean(NUDGE, config["nudge"] != false)
+            putString(TOUCH_AREA, config["touchArea"] as? String ?: "wide")
+            putBoolean(ABOVE_KEYBOARD, config["aboveKeyboard"] != false)
             apply()
         }
         // A changed badge setting makes a new plan for today
@@ -182,6 +186,16 @@ object FloatingButton {
     fun opacity(context: Context) = prefs(context).getInt(OPACITY, 80) / 100f
     fun hideDuringDnd(context: Context) = prefs(context).getBoolean(HIDE_DND, true)
     fun nudge(context: Context) = prefs(context).getBoolean(NUDGE, true)
+
+    /** Extra grab room, in dp, reaching in past the half that shows (3.7.0.85). */
+    fun touchExtraDp(context: Context): Int =
+        when (prefs(context).getString(TOUCH_AREA, "wide")) {
+            "normal" -> 0
+            "extra" -> 46
+            else -> 30
+        }
+
+    fun aboveKeyboard(context: Context) = prefs(context).getBoolean(ABOVE_KEYBOARD, true)
 
     // Position
 

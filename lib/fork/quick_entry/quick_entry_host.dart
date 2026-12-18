@@ -162,6 +162,8 @@ class QuickEntryHost with WidgetsBindingObserver {
         'badgeStart': config.get<int>(Settings.floatingBadgeStart),
         'badgeEnd': config.get<int>(Settings.floatingBadgeEnd),
         'nudge': config.get<bool>(Settings.floatingNudge),
+        'touchArea': config.get<String>(Settings.floatingTouchArea),
+        'aboveKeyboard': config.get<bool>(Settings.floatingAboveKeyboard),
       });
     } catch (error, stackTrace) {
       _logger.warning('Updating the floating button failed', error, stackTrace);

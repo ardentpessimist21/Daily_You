@@ -27,6 +27,9 @@ class EntryTextField extends StatefulWidget {
   /// Replaces the usual "Write something…" placeholder, e.g. with a prompt
   final String? hintText;
 
+  /// Room kept clear after the prompt, for the 🔀 button (3.7.0.85)
+  final double hintEndPadding;
+
   const EntryTextField({
     super.key,
     required this.controller,
@@ -38,6 +41,7 @@ class EntryTextField extends StatefulWidget {
         const EdgeInsets.symmetric(vertical: 8.0, horizontal: 12.0),
     this.textAlignVertical,
     this.hintText,
+    this.hintEndPadding = 0,
   });
 
   @override
@@ -122,25 +126,28 @@ class _EntryTextFieldState extends State<EntryTextField> {
         // The prompt with a small ↵ after it: Enter uses it (3.7.0.82)
         hint: widget.hintText == null
             ? null
-            : Text.rich(
-                TextSpan(children: [
-                  TextSpan(text: widget.hintText),
-                  // A real ↵ icon at the prompt's text size (3.7.0.83)
-                  WidgetSpan(
-                    alignment: PlaceholderAlignment.middle,
-                    child: Padding(
-                      padding: const EdgeInsets.only(left: 8),
-                      child: Icon(
-                        Icons.keyboard_return_rounded,
-                        size: baseStyle.fontSize ?? 18,
-                        color: theme.colorScheme.outline,
+            : Padding(
+                padding: EdgeInsets.only(right: widget.hintEndPadding),
+                child: Text.rich(
+                  TextSpan(children: [
+                    TextSpan(text: widget.hintText),
+                    // A real ↵ icon at the prompt's text size (3.7.0.83)
+                    WidgetSpan(
+                      alignment: PlaceholderAlignment.middle,
+                      child: Padding(
+                        padding: const EdgeInsets.only(left: 8),
+                        child: Icon(
+                          Icons.keyboard_return_rounded,
+                          size: baseStyle.fontSize ?? 18,
+                          color: theme.colorScheme.outline,
+                        ),
                       ),
                     ),
+                  ]),
+                  style: baseStyle.copyWith(
+                    fontStyle: FontStyle.italic,
+                    color: theme.colorScheme.onSurfaceVariant,
                   ),
-                ]),
-                style: baseStyle.copyWith(
-                  fontStyle: FontStyle.italic,
-                  color: theme.colorScheme.onSurfaceVariant,
                 ),
               ),
         // A writing prompt reads as a gentle suggestion, not written text

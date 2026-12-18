@@ -200,6 +200,20 @@ class Settings {
   static const floatingBadgeStart = Setting<int>("floatingBadgeStart", 540);
   static const floatingBadgeEnd = Setting<int>("floatingBadgeEnd", 1260);
   static const floatingNudge = Setting<bool>("floatingNudge", true);
+  // 3.7.0.85: how far in the button can be grabbed, and moving it above an
+  // open keyboard
+  static const floatingTouchArea = Setting<String>("floatingTouchArea", "wide");
+  static const floatingAboveKeyboard =
+      Setting<bool>("floatingAboveKeyboard", true);
+  // Writing prompt packs and the last prompts shown (3.7.0.85)
+  static const promptPackTime = Setting<bool>("promptPackTime", true);
+  static const promptPackGratitude = Setting<bool>("promptPackGratitude", true);
+  static const promptPackWork = Setting<bool>("promptPackWork", false);
+  static const promptPackHealth = Setting<bool>("promptPackHealth", false);
+  static const promptPackReflection =
+      Setting<bool>("promptPackReflection", true);
+  static const promptPackQuotes = Setting<bool>("promptPackQuotes", false);
+  static const recentPrompts = Setting<String>("recentPrompts", "");
   static const calendarTagOverlay = Setting<int?>("calendarTagOverlay", null);
   static const calendarSystem = Setting<String>("calendarSystem", "system");
   static const moodOverTimeGrouping =
@@ -356,6 +370,15 @@ class Settings {
     floatingBadgeStart,
     floatingBadgeEnd,
     floatingNudge,
+    floatingTouchArea,
+    floatingAboveKeyboard,
+    promptPackTime,
+    promptPackGratitude,
+    promptPackWork,
+    promptPackHealth,
+    promptPackReflection,
+    promptPackQuotes,
+    recentPrompts,
     calendarTagOverlay,
     calendarSystem,
     moodOverTimeGrouping,

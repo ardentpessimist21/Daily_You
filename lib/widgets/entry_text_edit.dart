@@ -18,6 +18,10 @@ class EntryTextEditor extends StatefulWidget {
   /// Placeholder to show instead of the usual one, e.g. a writing prompt
   final String? hintText;
 
+  /// Swaps in another writing prompt; shows 🔀 while the entry is empty
+  /// (3.7.0.85)
+  final VoidCallback? onShuffle;
+
   const EntryTextEditor({
     super.key,
     this.text = '',
@@ -26,6 +30,7 @@ class EntryTextEditor extends StatefulWidget {
     required this.undoHistoryController,
     this.onExpand,
     this.hintText,
+    this.onShuffle,
   });
 
   @override
@@ -63,6 +68,7 @@ class _EntryTextEditorState extends State<EntryTextEditor> {
               undoController: widget.undoHistoryController,
               focusNode: widget.focusNode,
               hintText: widget.hintText,
+              hintEndPadding: widget.onShuffle != null ? 36 : 0,
               scrollController: _scrollController,
               // Add padding so cursor avoids action bar
               scrollPadding: EdgeInsets.only(
@@ -74,6 +80,23 @@ class _EntryTextEditorState extends State<EntryTextEditor> {
             ),
           ),
         ),
+        if (widget.onShuffle != null && widget.hintText != null)
+          Positioned(
+            top: 2,
+            right: showExpandButton ? 48 : 2,
+            child: ListenableBuilder(
+              listenable: widget.textEditingController,
+              builder: (context, _) =>
+                  widget.textEditingController.text.isNotEmpty
+                      ? const SizedBox.shrink()
+                      : IconButton(
+                          tooltip: 'Another prompt',
+                          icon: const Icon(Icons.shuffle_rounded, size: 20),
+                          color: Theme.of(context).colorScheme.primary,
+                          onPressed: widget.onShuffle,
+                        ),
+            ),
+          ),
         if (showExpandButton)
           Positioned(
             top: 4,

@@ -11,6 +11,7 @@ import 'package:daily_you/fork/links.dart';
 import 'package:daily_you/fork/locations.dart';
 import 'package:daily_you/fork/places.dart';
 import 'package:daily_you/fork/future_entries.dart';
+import 'package:daily_you/providers/entries_provider.dart';
 import 'package:daily_you/fork/writing_prompts.dart';
 import 'package:daily_you/fork/undo_redo_buttons.dart';
 import 'package:daily_you/config_provider.dart';
@@ -145,11 +146,32 @@ class _AddEditEntryPageState extends State<AddEditEntryPage>
       MarkdownPreviewController();
   final UndoHistoryController _undoController = UndoHistoryController();
 
-  // Picked once per new entry so it doesn't change while you look at it
-  late final String? _writingPrompt = widget.entry == null
-      ? WritingPrompts.pick(Localizations.localeOf(context).languageCode,
-          at: _promptTime())
-      : null;
+  // Picked once per new entry so it doesn't change while you look at it;
+  // 🔀 swaps it, and picking a mood while the entry is empty switches it to
+  // that mood's follow-up (3.7.0.85)
+  final ValueNotifier<String?> _writingPrompt = ValueNotifier(null);
+  bool _promptPicked = false;
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    if (!_promptPicked) {
+      _promptPicked = true;
+      if (widget.entry == null) _writingPrompt.value = _pickPrompt();
+    }
+  }
+
+  String? _pickPrompt({String? except}) => WritingPrompts.pick(
+        Localizations.localeOf(context).languageCode,
+        at: _promptTime(),
+        mood: mood,
+        entries: FutureEntries.past(
+            Provider.of<EntriesProvider>(context, listen: false).entries),
+        except: except,
+      );
+
+  void _shufflePrompt() =>
+      _writingPrompt.value = _pickPrompt(except: _writingPrompt.value);
 
   // The new entry's own time when it was given one (a backdated entry at
   // 11 pm), else now; a bare date (midnight) means "now's time" (3.7.0.84)
@@ -160,6 +182,7 @@ class _AddEditEntryPageState extends State<AddEditEntryPage>
     }
     return given;
   }
+
   bool _deletingEntry = false;
   bool _newEntry = false;
   bool _creatingNewEntry = false;
@@ -273,6 +296,7 @@ class _AddEditEntryPageState extends State<AddEditEntryPage>
     _focusNode.dispose();
     _textEditingController.dispose();
     _undoController.dispose();
+    _writingPrompt.dispose();
     EasyDebounce.cancel("save-entry");
     _tagSource.removeListener(_onTagsChanged);
     _tagSource.dispose();
@@ -472,6 +496,10 @@ class _AddEditEntryPageState extends State<AddEditEntryPage>
                 moodValue: mood,
                 onChangedMood: (mood) {
                   setLocalState(() => this.mood = mood);
+                  if (_writingPrompt.value != null &&
+                      _textEditingController.text.isEmpty) {
+                    _writingPrompt.value = _pickPrompt();
+                  }
                   _scheduleSave();
                 }),
           ),
@@ -648,14 +676,16 @@ class _AddEditEntryPageState extends State<AddEditEntryPage>
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
                 Expanded(
-                  child: StatefulBuilder(
-                    builder: (context, setState) => EntryTextEditor(
+                  child: ValueListenableBuilder<String?>(
+                    valueListenable: _writingPrompt,
+                    builder: (context, prompt, _) => EntryTextEditor(
                       text: _bodyText,
                       focusNode: _focusNode,
                       textEditingController: _textEditingController,
                       undoHistoryController: _undoController,
                       onExpand: _openFullScreenEditor,
-                      hintText: _writingPrompt,
+                      hintText: prompt,
+                      onShuffle: prompt == null ? null : _shufflePrompt,
                     ),
                   ),
                 ),

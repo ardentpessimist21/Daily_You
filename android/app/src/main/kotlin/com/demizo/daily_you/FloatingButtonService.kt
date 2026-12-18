@@ -17,6 +17,7 @@ import android.content.res.Configuration
 import android.graphics.Color
 import android.graphics.Outline
 import android.graphics.PixelFormat
+import android.graphics.Rect
 import android.graphics.drawable.GradientDrawable
 import android.os.Build
 import android.os.Handler
@@ -28,6 +29,7 @@ import android.view.MotionEvent
 import android.view.View
 import android.view.ViewConfiguration
 import android.view.ViewOutlineProvider
+import android.view.ViewTreeObserver
 import android.view.WindowManager
 import android.view.animation.DecelerateInterpolator
 import android.widget.FrameLayout
@@ -35,6 +37,8 @@ import android.widget.ImageView
 import android.widget.TextView
 import androidx.core.app.ServiceCompat
 import androidx.core.content.ContextCompat
+import androidx.core.view.ViewCompat
+import androidx.core.view.WindowInsetsCompat
 import kotlin.math.abs
 import kotlin.math.hypot
 
@@ -85,6 +89,18 @@ class FloatingButtonService : Service() {
     /** The pie while the button is held (Update 68). */
     private var pie: FloatingPie? = null
     private var snapAnimator: ValueAnimator? = null
+
+    // 3.7.0.85: the invisible grab room reaching in past the half that shows
+    // (Settings › Quick entry › Touch area), and where the icon sits in it
+    private var extra = 0
+    private var imageLeft = 0
+    private var touching = false
+
+    // 3.7.0.85: Move above keyboard. A thin invisible window that learns the
+    // keyboard's height; the button slides up out of its way
+    private var keyboardWatcher: View? = null
+    private var keyboardHeight = 0
+    private var liftAnimator: ValueAnimator? = null
 
     private val nudgeCheck = Runnable { checkNudges() }
     private val hideTimer = Runnable {
@@ -218,9 +234,13 @@ class FloatingButtonService : Service() {
             return
         }
         if (shouldShow()) {
+            val fresh = !attached
             addButton()
+            // Settings may have changed the touch area
+            if (!fresh && !touching && snapAnimator?.isRunning != true) placeAtSavedPosition()
             root?.alpha = FloatingButton.opacity(this)
             updateDot()
+            updateKeyboardWatcher()
         } else {
             removeButton()
         }
@@ -242,6 +262,14 @@ class FloatingButtonService : Service() {
 
     private fun screenWidth(): Int = resources.displayMetrics.widthPixels
     private fun screenHeight(): Int = resources.displayMetrics.heightPixels
+
+    /** The whole display's height, keyboard maths are from its bottom edge. */
+    private fun displayHeight(): Int =
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
+            windowManager.currentWindowMetrics.bounds.height()
+        } else {
+            screenHeight()
+        }
 
     @SuppressLint("ClickableViewAccessibility")
     private fun addButton() {
@@ -281,6 +309,8 @@ class FloatingButtonService : Service() {
         ).apply { gravity = Gravity.TOP or Gravity.START }
 
         frame.setOnTouchListener(DragListener())
+        // Swipes that start on the button move it, not Back (3.7.0.85)
+        frame.addOnLayoutChangeListener { _, _, _, _, _, _, _, _, _ -> updateExclusion() }
 
         try {
             windowManager.addView(frame, layout)
@@ -298,6 +328,8 @@ class FloatingButtonService : Service() {
 
     private fun removeButton() {
         snapAnimator?.cancel()
+        liftAnimator?.cancel()
+        removeKeyboardWatcher()
         removePie()
         if (attached) {
             try {
@@ -315,18 +347,51 @@ class FloatingButtonService : Service() {
     /** Half off-screen at the saved edge and height. */
     private fun placeAtSavedPosition() {
         val layout = params ?: return
-        val size = dp(BUTTON_DP)
         val right = FloatingButton.sideRight(this)
+        applyTouchArea(right, tucked = true)
         layout.x = tuckedX(right)
-        val usable = (screenHeight() - size).coerceAtLeast(1)
-        layout.y = (FloatingButton.yFraction(this) * usable).toInt()
+        layout.y = liftedY(savedY())
         updateLayout()
+    }
+
+    private fun savedY(): Int {
+        val usable = (screenHeight() - dp(BUTTON_DP)).coerceAtLeast(1)
+        return (FloatingButton.yFraction(this) * usable).toInt()
+    }
+
+    /** Window x when tucked: the icon half off-screen, the grab room inside. */
+    private fun tuckedX(right: Boolean): Int {
+        val size = dp(BUTTON_DP)
+        val room = dp(FloatingButton.touchExtraDp(this))
+        return if (right) screenWidth() - size / 2 - room else -size / 2
+    }
+
+    /**
+     * Tucked: the window is wider than the icon by the touch area's extra
+     * room, on the screen side, so it can be grabbed from further in.
+     * Dragging: the window hugs the icon.
+     */
+    private fun applyTouchArea(right: Boolean, tucked: Boolean) {
+        val layout = params ?: return
+        val image = icon ?: return
+        val size = dp(BUTTON_DP)
+        extra = if (tucked) dp(FloatingButton.touchExtraDp(this)) else 0
+        layout.width = size + extra
+        layout.height = size
+        val lp = image.layoutParams as FrameLayout.LayoutParams
+        lp.gravity = Gravity.TOP or Gravity.START
+        lp.leftMargin = if (right) extra else 0
+        image.layoutParams = lp
+        imageLeft = lp.leftMargin
         positionDot(right)
     }
 
-    private fun tuckedX(right: Boolean): Int {
-        val size = dp(BUTTON_DP)
-        return if (right) screenWidth() - size / 2 else -size / 2
+    /** Asks Android to leave swipes on the button to the button (API 29+). */
+    private fun updateExclusion() {
+        val frame = root ?: return
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+            frame.systemGestureExclusionRects = listOf(Rect(0, 0, frame.width, frame.height))
+        }
     }
 
     private fun updateLayout() {
@@ -343,8 +408,8 @@ class FloatingButtonService : Service() {
         val badge = dot ?: return
         val lp = badge.layoutParams as FrameLayout.LayoutParams
         lp.gravity = Gravity.TOP or (if (right) Gravity.START else Gravity.END)
-        lp.leftMargin = if (right) dp(3) else 0
-        lp.rightMargin = if (right) 0 else dp(3)
+        lp.leftMargin = if (right) imageLeft + dp(3) else 0
+        lp.rightMargin = if (right) 0 else extra + dp(3)
         lp.topMargin = dp(3)
         badge.layoutParams = lp
     }
@@ -413,6 +478,8 @@ class FloatingButtonService : Service() {
             when (event.actionMasked) {
                 MotionEvent.ACTION_DOWN -> {
                     snapAnimator?.cancel()
+                    liftAnimator?.cancel()
+                    touching = true
                     downRawX = event.rawX
                     downRawY = event.rawY
                     startX = layout.x
@@ -433,6 +500,8 @@ class FloatingButtonService : Service() {
                     if (!dragging && hypot(dx, dy) > slop) {
                         handler.removeCallbacks(openPie)
                         dragging = true
+                        // While dragging the window hugs the icon
+                        applyTouchArea(FloatingButton.sideRight(this@FloatingButtonService), tucked = false)
                         showTarget()
                     }
                     if (dragging) {
@@ -446,6 +515,7 @@ class FloatingButtonService : Service() {
                     return true
                 }
                 MotionEvent.ACTION_UP -> {
+                    touching = false
                     handler.removeCallbacks(openPie)
                     pie?.let {
                         val picked = it.selected
@@ -470,6 +540,7 @@ class FloatingButtonService : Service() {
                     return true
                 }
                 MotionEvent.ACTION_CANCEL -> {
+                    touching = false
                     handler.removeCallbacks(openPie)
                     removePie()
                     removeTarget()
@@ -486,7 +557,7 @@ class FloatingButtonService : Service() {
         if (pie != null || !attached) return
         val layout = params ?: return
         val size = dp(BUTTON_DP)
-        val centerX = layout.x + size / 2f
+        val centerX = layout.x + imageLeft + size / 2f
         val centerY = layout.y + size / 2f
         val view = FloatingPie(this, centerX, centerY, centerX > screenWidth() / 2)
         val pieLayout = WindowManager.LayoutParams(
@@ -557,7 +628,10 @@ class FloatingButtonService : Service() {
         val right = layout.x + size / 2 > screenWidth() / 2
         val usable = (screenHeight() - size).coerceAtLeast(1)
         FloatingButton.savePosition(this, right, layout.y.toFloat() / usable)
-        positionDot(right)
+        // Back to the wide grab room; the icon stays put while it widens
+        applyTouchArea(right, tucked = true)
+        layout.x -= imageLeft
+        updateLayout()
         val from = layout.x
         val to = tuckedX(right)
         snapAnimator?.cancel()
@@ -571,6 +645,87 @@ class FloatingButtonService : Service() {
             start()
         }
         root?.alpha = FloatingButton.opacity(this)
+    }
+
+    // Move above keyboard (3.7.0.85)
+
+    private fun updateKeyboardWatcher() {
+        if (attached && FloatingButton.aboveKeyboard(this)) {
+            addKeyboardWatcher()
+        } else {
+            removeKeyboardWatcher()
+            onKeyboard(0)
+        }
+    }
+
+    private fun addKeyboardWatcher() {
+        if (keyboardWatcher != null) return
+        val view = View(this)
+        val layout = WindowManager.LayoutParams(
+            1, WindowManager.LayoutParams.MATCH_PARENT, overlayType(),
+            WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE or
+                WindowManager.LayoutParams.FLAG_NOT_TOUCHABLE,
+            PixelFormat.TRANSPARENT
+        ).apply {
+            gravity = Gravity.TOP or Gravity.START
+            softInputMode = WindowManager.LayoutParams.SOFT_INPUT_ADJUST_RESIZE
+        }
+        // Android 11+: the keyboard's own insets
+        ViewCompat.setOnApplyWindowInsetsListener(view) { _, insets ->
+            val ime = WindowInsetsCompat.Type.ime()
+            val height = if (insets.isVisible(ime)) insets.getInsets(ime).bottom else 0
+            handler.post { onKeyboard(height) }
+            insets
+        }
+        // Older phones and fallback: the window shrinks when the keyboard opens
+        view.viewTreeObserver.addOnGlobalLayoutListener(ViewTreeObserver.OnGlobalLayoutListener {
+            val frame = Rect()
+            view.getWindowVisibleDisplayFrame(frame)
+            val covered = displayHeight() - frame.bottom
+            if (covered > dp(120)) onKeyboard(covered)
+            else if (keyboardHeight > 0 && covered < dp(100)) onKeyboard(0)
+        })
+        try {
+            windowManager.addView(view, layout)
+            keyboardWatcher = view
+        } catch (_: Exception) {
+        }
+    }
+
+    private fun removeKeyboardWatcher() {
+        val view = keyboardWatcher ?: return
+        keyboardWatcher = null
+        try {
+            windowManager.removeView(view)
+        } catch (_: Exception) {
+        }
+    }
+
+    /** The saved height, or just above an open keyboard if that's lower. */
+    private fun liftedY(y: Int): Int {
+        if (keyboardHeight <= 0) return y
+        val size = dp(BUTTON_DP)
+        val highest = displayHeight() - keyboardHeight - size - dp(12)
+        return y.coerceAtMost(highest).coerceAtLeast(0)
+    }
+
+    private fun onKeyboard(height: Int) {
+        if (height == keyboardHeight) return
+        keyboardHeight = height
+        val layout = params ?: return
+        if (touching || pie != null) return
+        val to = liftedY(savedY())
+        if (to == layout.y) return
+        liftAnimator?.cancel()
+        liftAnimator = ValueAnimator.ofInt(layout.y, to).apply {
+            duration = 220
+            interpolator = DecelerateInterpolator()
+            addUpdateListener {
+                params?.y = it.animatedValue as Int
+                updateLayout()
+            }
+            start()
+        }
     }
 
     // The ✕ drop target at the bottom

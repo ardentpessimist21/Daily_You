@@ -14,6 +14,7 @@ import 'package:daily_you/widgets/settings_dropdown.dart';
 import 'package:daily_you/widgets/settings_group.dart';
 import 'package:daily_you/widgets/settings_icon_action.dart';
 import 'package:daily_you/widgets/settings_toggle.dart';
+import 'package:daily_you/fork/writing_prompts_settings.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:daily_you/l10n/generated/app_localizations.dart';
 import 'package:provider/provider.dart';
@@ -299,13 +300,13 @@ class _AppearanceSettingsPageState extends State<AppearanceSettings> {
             onPressed: () => Navigator.of(context).push(MaterialPageRoute(
                 builder: (_) => const EditorButtonsSettingsPage())),
           ),
-          SettingsToggle(
+          SettingsIconAction(
             title: l10n.settingsWritingPrompts,
             hint: l10n.settingsWritingPromptsHint,
             leading: Icons.lightbulb_outline_rounded,
-            setting: Settings.writingPrompts,
-            onChanged: (value) =>
-                configProvider.set(Settings.writingPrompts, value),
+            icon: const Icon(Icons.chevron_right_rounded),
+            onPressed: () => Navigator.of(context).push(MaterialPageRoute(
+                builder: (_) => const WritingPromptsSettingsPage())),
           ),
           SettingsToggle(
             title: l10n.settingsFutureEntries,
