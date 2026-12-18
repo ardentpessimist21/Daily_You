@@ -313,47 +313,16 @@ class _QuickEntrySettingsState extends State<QuickEntrySettings>
                 Text('$opacity%',
                     style: theme.textTheme.labelLarge
                         ?.copyWith(color: cs.primary)),
-                const SizedBox(width: 12),
-                // A small sample of the button at this transparency
-                ClipRRect(
-                  borderRadius: BorderRadius.circular(10),
-                  child: SizedBox(
-                    width: 40,
-                    height: 40,
-                    child: Stack(
-                      children: [
-                        Positioned.fill(
-                            child: CustomPaint(
-                                painter: _StripesPainter(
-                                    cs.surfaceContainerHighest,
-                                    cs.surfaceContainerLow))),
-                        Positioned(
-                          right: -11,
-                          top: 9,
-                          child: Opacity(
-                            opacity: opacity / 100,
-                            child: Container(
-                              width: 22,
-                              height: 22,
-                              decoration: BoxDecoration(
-                                color: cs.primary,
-                                shape: BoxShape.circle,
-                              ),
-                            ),
-                          ),
-                        ),
-                      ],
-                    ),
-                  ),
-                ),
               ],
             ),
           ),
+          // Track and labels line up with the title text (3.7.0.85)
           Padding(
-            padding: const EdgeInsets.fromLTRB(56, 0, 12, 0),
+            padding: const EdgeInsets.fromLTRB(56, 4, 24, 0),
             child: Column(
               children: [
                 Slider(
+                  padding: EdgeInsets.zero,
                   value: opacity.toDouble(),
                   min: 30,
                   max: 100,
@@ -364,7 +333,7 @@ class _QuickEntrySettingsState extends State<QuickEntrySettings>
                   onChangeEnd: (_) => _push(),
                 ),
                 Padding(
-                  padding: const EdgeInsets.symmetric(horizontal: 12),
+                  padding: const EdgeInsets.only(top: 8),
                   child: Row(
                     mainAxisAlignment: MainAxisAlignment.spaceBetween,
                     children: [
@@ -381,25 +350,9 @@ class _QuickEntrySettingsState extends State<QuickEntrySettings>
     );
   }
 
-  Widget _subheading(String text) {
-    final theme = Theme.of(context);
-    return Padding(
-      padding: const EdgeInsets.fromLTRB(72, 12, 16, 0),
-      child: Align(
-        alignment: AlignmentDirectional.centerStart,
-        child: Text(text,
-            style: theme.textTheme.titleSmall
-                ?.copyWith(fontWeight: FontWeight.w600)),
-      ),
-    );
-  }
-
   @override
   Widget build(BuildContext context) {
     final config = Provider.of<ConfigProvider>(context);
-    final theme = Theme.of(context);
-    final hintStyle = theme.textTheme.bodyMedium
-        ?.copyWith(color: theme.colorScheme.onSurfaceVariant);
 
     final floatingOn = config.get<bool>(Settings.floatingButton);
     final badgeOn = floatingOn && config.get<bool>(Settings.floatingBadge);
@@ -462,7 +415,6 @@ class _QuickEntrySettingsState extends State<QuickEntrySettings>
             _dimmed(
               floatingOn,
               Column(children: [
-                _subheading('Badge'),
                 SettingsToggle(
                   title: 'Badge dot',
                   hint: 'A dot at random times to nudge you to write',
@@ -516,68 +468,8 @@ class _QuickEntrySettingsState extends State<QuickEntrySettings>
               ),
             ),
           ]),
-          // Plain tips, not buttons: none of these can be set up from here
-          Padding(
-            padding: const EdgeInsets.fromLTRB(28, 16, 28, 4),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text('Other ways in',
-                    style: theme.textTheme.labelLarge
-                        ?.copyWith(color: theme.colorScheme.primary)),
-                const SizedBox(height: 8),
-                Text(
-                  '• Quick Settings tile: pull down Quick Settings, tap Edit, '
-                  'then drag "Quick entry" into your tiles. Works over any app.',
-                  style: hintStyle,
-                ),
-                const SizedBox(height: 6),
-                Text(
-                  '• Selected text: select text in any app, then '
-                  '⋮ › Add to Daily You.',
-                  style: hintStyle,
-                ),
-                const SizedBox(height: 6),
-                Text(
-                  '• App icon and widget: long-press the Daily You icon for '
-                  'Quick note, or add the Quick entry widget to your home '
-                  'screen.',
-                  style: hintStyle,
-                ),
-              ],
-            ),
-          ),
-          Padding(
-            padding: const EdgeInsets.fromLTRB(28, 12, 28, 0),
-            child: Text(
-              'On the lock screen you can only add notes: your entries don\'t '
-              'show, and tags, places and the full editor ask you to unlock.',
-              style: hintStyle,
-            ),
-          ),
         ],
       ),
     );
   }
-}
-
-class _StripesPainter extends CustomPainter {
-  _StripesPainter(this.a, this.b);
-  final Color a;
-  final Color b;
-
-  @override
-  void paint(Canvas canvas, Size size) {
-    canvas.drawRect(Offset.zero & size, Paint()..color = b);
-    final paint = Paint()
-      ..color = a
-      ..strokeWidth = 5;
-    for (double x = -size.height; x < size.width; x += 10) {
-      canvas.drawLine(
-          Offset(x, size.height), Offset(x + size.height, 0), paint);
-    }
-  }
-
-  @override
-  bool shouldRepaint(_StripesPainter old) => old.a != a || old.b != b;
 }
