@@ -3,6 +3,7 @@
 // Additional terms under GPLv3 section 7 apply; see ADDITIONAL_TERMS.md.
 
 import 'package:daily_you/fork/syncthing/sync_status_widgets.dart';
+import 'package:daily_you/fork/windows_input.dart';
 import 'package:daily_you/fork/sync_watch.dart';
 import 'dart:async';
 import 'dart:math' as math;
@@ -64,6 +65,7 @@ class _HomePageState extends State<HomePage>
     // A fresh start or an unlock opens the profile header (3.7.0.80)
     ProfileHeader.resetOpen();
     SyncOnResume.instance.start();
+    WinHooks.newEntryToday = _addNewEntryForToday;
     // Update P: name and birthday on a new journal
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (mounted) ProfileSetupPage.showIfPending(context);
@@ -293,7 +295,8 @@ class _HomePageState extends State<HomePage>
             ],
           ).createShader(bounds),
           blendMode: BlendMode.dstIn,
-          child: ListView.builder(
+          child: WinSideways(
+              child: ListView.builder(
             scrollDirection: Axis.horizontal,
             padding: const EdgeInsets.symmetric(horizontal: 4),
             itemCount: flashbacks.length,
@@ -308,7 +311,7 @@ class _HomePageState extends State<HomePage>
                 ),
               );
             },
-          ),
+          )),
         ),
       ),
     );

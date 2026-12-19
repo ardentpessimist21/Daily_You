@@ -2,6 +2,7 @@
 // SPDX-License-Identifier: GPL-3.0-only
 // Additional terms under GPLv3 section 7 apply; see ADDITIONAL_TERMS.md.
 
+import 'package:daily_you/fork/windows_shell.dart';
 import 'package:daily_you/database/attachment_storage.dart';
 import 'package:daily_you/fork/locations.dart';
 import 'package:daily_you/models/entry.dart';
@@ -69,7 +70,7 @@ class EntryShare {
     }
     // Many apps (Messenger, Telegram with several photos…) keep only the
     // photos and drop the text, so it also goes on the clipboard (3.7.0.83).
-    if (files.isNotEmpty) {
+    if (files.isNotEmpty && !WinShell.isWindows) {
       await Clipboard.setData(ClipboardData(text: text));
       messenger?.showSnackBar(const SnackBar(
           content: Text("Text copied — paste it if it's missing"),

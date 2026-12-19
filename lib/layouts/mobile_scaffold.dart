@@ -2,7 +2,10 @@
 // SPDX-License-Identifier: GPL-3.0-only
 // Additional terms under GPLv3 section 7 apply; see ADDITIONAL_TERMS.md.
 
+import 'dart:async';
 import 'package:daily_you/fork/sync_copies_page.dart';
+import 'package:daily_you/fork/windows_input.dart';
+import 'package:daily_you/fork/windows_shell.dart';
 import 'package:daily_you/fork/sync_watch.dart';
 import 'package:daily_you/fork/syncthing/sync_status_widgets.dart';
 import 'dart:io';
@@ -99,6 +102,9 @@ class _MobileScaffoldState extends State<MobileScaffold> {
     super.initState();
     MobileScaffold._shown = this;
     _pageController = PageController(initialPage: currentIndex);
+    WinHooks.showTab = _showTab;
+    WinHooks.openSettings = () => unawaited(_navigateToSettings());
+    WinHooks.rootBack = _windowsRootBack;
     _scrollControllers = List.generate(pages.length, (_) => ScrollController());
     for (int i = 0; i < _scrollControllers.length; i++) {
       final pageIndex = i;
@@ -111,6 +117,11 @@ class _MobileScaffoldState extends State<MobileScaffold> {
   @override
   void dispose() {
     if (MobileScaffold._shown == this) MobileScaffold._shown = null;
+    if (WinHooks.showTab == _showTab) {
+      WinHooks.showTab = null;
+      WinHooks.openSettings = null;
+      WinHooks.rootBack = null;
+    }
     _pageController.dispose();
     for (final c in _scrollControllers) {
       c.dispose();
@@ -571,11 +582,23 @@ class _MobileScaffoldState extends State<MobileScaffold> {
 
   Widget _pageTitle(List<String> pageTitles) {
     final title = pageTitles[currentIndex];
+    // On Windows the title also moves the window
     if (currentIndex == 0 &&
         ConfigProvider.instance.get(Settings.homeGreetingEnabled)) {
-      return HomeGreetingTitle(title);
+      return WindowDragArea(child: HomeGreetingTitle(title));
     }
-    return Text(title);
+    return WindowDragArea(child: Text(title));
+  }
+
+  /// Esc or Back on Windows' main screen: like Back, but never closes the
+  /// app
+  void _windowsRootBack() {
+    if (currentIndex == 1 && GalleryPage.handleBack()) return;
+    if (currentIndex != 0) {
+      _showTab(0);
+      return;
+    }
+    VerticalCalendar.homeBackToNow();
   }
 
   @override
@@ -597,6 +620,10 @@ class _MobileScaffoldState extends State<MobileScaffold> {
         if (!didPop) _onBack(l10n);
       },
       child: LayoutBuilder(builder: (context, constraints) {
+        // The Windows app always uses the phone layout
+        if (WinShell.isWindows) {
+          return _buildMobileLayout(context, configProvider, pageTitles, l10n);
+        }
         if (constraints.maxWidth >= 1100) {
           return _buildDesktopLayout(context, configProvider, pageTitles, l10n);
         } else if (constraints.maxWidth >= 600) {

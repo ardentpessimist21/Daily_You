@@ -4,6 +4,7 @@
 
 import 'package:daily_you/fork/syncthing/sync_status_widgets.dart';
 import 'package:daily_you/fork/syncthing/syncthing_sync.dart';
+import 'package:daily_you/fork/windows_input.dart';
 import 'package:daily_you/fork/sync_watch.dart';
 import 'dart:async';
 import 'dart:io';
@@ -404,74 +405,88 @@ class _AddEditEntryPageState extends State<AddEditEntryPage>
                 onLeave(kept, _deletingEntry ? _entry.id : null);
               }
             },
-            child: Scaffold(
-              // The action bar overlay handles the keyboard (Update L2)
-              resizeToAvoidBottomInset: false,
-              appBar: AppBar(
-                  // Like Daily You 3.9.0: delete where the back arrow was,
-                  // then undo, redo and ✓
-                  leading: _deleteButton(),
-                  actions: [
-                    UndoRedoButtons(controller: _undoController),
-                    _closeButton(),
-                  ]),
-              body: EditorActionBarOverlay(
-                body: LayoutBuilder(
-                  builder: (context, constraints) {
-                    final sidePadding =
-                        ((constraints.maxWidth - _pageWidth) / 2)
-                            .clamp(0.0, double.infinity);
-                    final capPadding =
-                        EdgeInsets.symmetric(horizontal: sidePadding);
-                    return CustomScrollView(
-                      slivers: [
-                        SliverPadding(
-                          padding: capPadding,
-                          sliver: SliverToBoxAdapter(
-                            child: Padding(
-                              padding:
-                                  const EdgeInsets.symmetric(horizontal: 8),
-                              child: Column(
-                                crossAxisAlignment: CrossAxisAlignment.stretch,
-                                children: [
-                                  if (_currentAttachments.isNotEmpty ||
-                                      _pendingAttachmentCount > 0)
-                                    EntryAttachmentEditableList(
-                                        attachments: _currentAttachments,
-                                        pendingCount: _pendingAttachmentCount,
-                                        onAttachmentsChanged:
-                                            (attachments) async {
-                                          final removed =
-                                              _unsavedRemovedBy(attachments);
-                                          _currentAttachments = attachments;
-                                          await _saveEntry();
-                                          await _deleteUnsavedFiles(removed);
-                                        }),
-                                  StatefulBuilder(
-                                    builder: (context, setLocalState) =>
-                                        _buildMetadataCard(
-                                            context, theme, setLocalState),
-                                  ),
-                                ],
+            // Windows: Ctrl+B/I/K/Q/T/M, Ctrl+Shift+H, Ctrl+S and Esc
+            child: WinEditorKeys(
+              controller: _textEditingController,
+              entryDate: () => entryDate ?? DateTime.now(),
+              onClose: () => Navigator.of(context).maybePop(),
+              onTags: () => showAppDialog(
+                context: context,
+                builder: (_) => TagPickerDialog(
+                    mode: TagPickerMode.attach, source: _tagSource),
+              ),
+              onLocations: () =>
+                  Places.showPlaceSheet(context, _textEditingController),
+              child: Scaffold(
+                // The action bar overlay handles the keyboard (Update L2)
+                resizeToAvoidBottomInset: false,
+                appBar: AppBar(
+                    // Like Daily You 3.9.0: delete where the back arrow was,
+                    // then undo, redo and ✓
+                    leading: _deleteButton(),
+                    actions: [
+                      UndoRedoButtons(controller: _undoController),
+                      _closeButton(),
+                    ]),
+                body: EditorActionBarOverlay(
+                  body: LayoutBuilder(
+                    builder: (context, constraints) {
+                      final sidePadding =
+                          ((constraints.maxWidth - _pageWidth) / 2)
+                              .clamp(0.0, double.infinity);
+                      final capPadding =
+                          EdgeInsets.symmetric(horizontal: sidePadding);
+                      return CustomScrollView(
+                        slivers: [
+                          SliverPadding(
+                            padding: capPadding,
+                            sliver: SliverToBoxAdapter(
+                              child: Padding(
+                                padding:
+                                    const EdgeInsets.symmetric(horizontal: 8),
+                                child: Column(
+                                  crossAxisAlignment:
+                                      CrossAxisAlignment.stretch,
+                                  children: [
+                                    if (_currentAttachments.isNotEmpty ||
+                                        _pendingAttachmentCount > 0)
+                                      EntryAttachmentEditableList(
+                                          attachments: _currentAttachments,
+                                          pendingCount: _pendingAttachmentCount,
+                                          onAttachmentsChanged:
+                                              (attachments) async {
+                                            final removed =
+                                                _unsavedRemovedBy(attachments);
+                                            _currentAttachments = attachments;
+                                            await _saveEntry();
+                                            await _deleteUnsavedFiles(removed);
+                                          }),
+                                    StatefulBuilder(
+                                      builder: (context, setLocalState) =>
+                                          _buildMetadataCard(
+                                              context, theme, setLocalState),
+                                    ),
+                                  ],
+                                ),
                               ),
                             ),
                           ),
-                        ),
-                        SliverPadding(
-                          padding: capPadding,
-                          sliver: _buildTextEditorSliver(context),
-                        ),
-                      ],
-                    );
-                  },
-                ),
-                actionBar: EditorActionBar(
-                  controller: _textEditingController,
-                  undoController: _undoController,
-                  focusNode: _focusNode,
-                  onTemplateInserted: _applyInsertedTemplateTags,
-                  mainActions: _buildMainActions(context),
-                  entryDate: () => entryDate ?? DateTime.now(),
+                          SliverPadding(
+                            padding: capPadding,
+                            sliver: _buildTextEditorSliver(context),
+                          ),
+                        ],
+                      );
+                    },
+                  ),
+                  actionBar: EditorActionBar(
+                    controller: _textEditingController,
+                    undoController: _undoController,
+                    focusNode: _focusNode,
+                    onTemplateInserted: _applyInsertedTemplateTags,
+                    mainActions: _buildMainActions(context),
+                    entryDate: () => entryDate ?? DateTime.now(),
+                  ),
                 ),
               ),
             ),

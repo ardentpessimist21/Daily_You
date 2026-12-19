@@ -147,6 +147,7 @@ class _EditorActionBarState extends State<EditorActionBar> {
             reconnectsKeyboard: action.mayLeaveApp,
             onLongPress: action.onLongPress,
             longPressLabel: action.longPressLabel,
+            label: action.label,
             isActive: action.isActive),
     ]);
   }
@@ -182,6 +183,7 @@ class _EditorActionBarState extends State<EditorActionBar> {
     bool reconnectsKeyboard = false,
     FutureOr<void> Function()? onLongPress,
     String? longPressLabel,
+    String? label,
     bool Function()? isActive,
   }) {
     return ToolbarEntry(
@@ -194,6 +196,8 @@ class _EditorActionBarState extends State<EditorActionBar> {
           icon: icon,
           selected: isActive?.call() ?? false,
           hasAlternative: onLongPress != null,
+          label: label,
+          longPressLabel: onLongPress == null ? null : longPressLabel,
           onPressed: () {
             dismissOverflow?.call();
             _focusRestorer.run(action,

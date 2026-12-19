@@ -2,6 +2,7 @@
 // SPDX-License-Identifier: GPL-3.0-only
 // Additional terms under GPLv3 section 7 apply; see ADDITIONAL_TERMS.md.
 
+import 'package:daily_you/fork/windows_shell.dart';
 import 'dart:math';
 
 import 'package:daily_you/config_provider.dart';
@@ -572,6 +573,8 @@ class ProfileSettingsPage extends StatelessWidget {
               onTap: () => _editBirthday(context),
             ),
           ]),
+          // The profile header isn't in the Windows app (Windows 3)
+          if (!WinShell.isWindows)
           ValueListenableBuilder<int>(
             valueListenable: ProfilePhotos.revision,
             builder: (context, _, __) => SettingsGroup(children: [
@@ -612,6 +615,7 @@ class ProfileSettingsPage extends StatelessWidget {
               ),
             ]),
           ),
+          if (!WinShell.isWindows)
           const Padding(
             padding: EdgeInsets.fromLTRB(24, 4, 24, 0),
             child: Text(

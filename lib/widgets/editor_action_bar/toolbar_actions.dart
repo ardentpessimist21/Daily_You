@@ -24,6 +24,9 @@ class ToolbarAction {
   final FutureOr<void> Function()? onLongPress;
   final String? longPressLabel;
 
+  /// What a click does, for the Windows hover text
+  final String? label;
+
   /// Lights the button up while the cursor is inside its formatting
   /// (from Daily You 3.10.0)
   final bool Function()? isActive;
@@ -35,6 +38,7 @@ class ToolbarAction {
     this.mayLeaveApp = false,
     this.onLongPress,
     this.longPressLabel,
+    this.label,
     this.isActive,
   }) : assert((onPressed == null) != (menu == null),
             'Provide exactly one of onPressed or menu');

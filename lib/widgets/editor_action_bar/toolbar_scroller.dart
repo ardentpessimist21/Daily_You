@@ -2,6 +2,8 @@
 // SPDX-License-Identifier: GPL-3.0-only
 // Additional terms under GPLv3 section 7 apply; see ADDITIONAL_TERMS.md.
 
+import 'package:daily_you/fork/windows_shell.dart';
+import 'package:daily_you/fork/windows_input.dart';
 import 'package:daily_you/config_provider.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -119,8 +121,43 @@ class _ToolbarScrollerState extends State<ToolbarScroller> {
     );
   }
 
+  /// Windows: the arrows get their own space at each end, so they never
+  /// sit on top of a button; the mouse can drag the row or wheel it.
+  Widget _windowsBuild(BuildContext context) {
+    return SizedBox(
+      width: widget.width,
+      height: widget.height,
+      child: Row(
+        children: [
+          SizedBox(width: _arrowSize, child: _arrow(context, left: true)),
+          Expanded(
+            child: NotificationListener<ScrollEndNotification>(
+              onNotification: (_) {
+                _save();
+                return false;
+              },
+              child: WinSideways(
+                child: SingleChildScrollView(
+                  controller: _controller,
+                  scrollDirection: Axis.horizontal,
+                  child: Row(
+                    mainAxisSize: MainAxisSize.min,
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: widget.children,
+                  ),
+                ),
+              ),
+            ),
+          ),
+          SizedBox(width: _arrowSize, child: _arrow(context, left: false)),
+        ],
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
+    if (WinShell.isWindows) return _windowsBuild(context);
     final fadeStop = (_fade / widget.width).clamp(0.0, 0.4);
     return SizedBox(
       width: widget.width,

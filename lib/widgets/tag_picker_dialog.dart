@@ -2,6 +2,7 @@
 // SPDX-License-Identifier: GPL-3.0-only
 // Additional terms under GPLv3 section 7 apply; see ADDITIONAL_TERMS.md.
 
+import 'package:daily_you/fork/windows_input.dart';
 import 'package:daily_you/config_provider.dart';
 import 'package:daily_you/fork/favourites.dart';
 import 'package:daily_you/fork/place_filter.dart';
@@ -892,7 +893,8 @@ class _TagPickerDialogState extends State<TagPickerDialog> {
             stops: [0, 0.88, 1],
           ).createShader(rect),
           blendMode: BlendMode.dstIn,
-          child: SingleChildScrollView(
+          child: WinSideways(
+              child: SingleChildScrollView(
             scrollDirection: Axis.horizontal,
             child: Row(
               children: [
@@ -912,7 +914,7 @@ class _TagPickerDialogState extends State<TagPickerDialog> {
                 const SizedBox(width: 24),
               ],
             ),
-          ),
+          )),
         ),
       ],
     );

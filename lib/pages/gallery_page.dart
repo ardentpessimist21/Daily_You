@@ -2,6 +2,8 @@
 // SPDX-License-Identifier: GPL-3.0-only
 // Additional terms under GPLv3 section 7 apply; see ADDITIONAL_TERMS.md.
 
+import 'package:flutter/services.dart';
+import 'package:daily_you/fork/windows_input.dart';
 import 'package:daily_you/fork/favourites.dart';
 import 'package:daily_you/fork/gallery_filters.dart';
 import 'package:daily_you/fork/moods.dart';
@@ -232,6 +234,12 @@ class _GalleryPageState extends State<GalleryPage>
   @override
   void initState() {
     super.initState();
+    WinHooks.selectionClearers.add(_clearForEsc);
+    if (widget.preset == null) {
+      WinHooks.focusGallerySearch = () {
+        if (mounted) _focusNode.requestFocus();
+      };
+    }
     final preset = widget.preset;
     if (preset != null) {
       _localSearch = preset.search ?? '';
@@ -362,8 +370,17 @@ class _GalleryPageState extends State<GalleryPage>
     ));
   }
 
+  /// Esc on Windows: clears this page's selection while it's showing
+  bool _clearForEsc() {
+    if (!mounted || !(_selecting)) return false;
+    if (!(ModalRoute.of(context)?.isCurrent ?? true)) return false;
+    setState(_selected.clear);
+    return true;
+  }
+
   @override
   void dispose() {
+    WinHooks.selectionClearers.remove(_clearForEsc);
     GalleryPage.tabRetapped.removeListener(_backToTop);
     if (GalleryPage._backHandler == _onBack) GalleryPage._backHandler = null;
     _snap.dispose();
@@ -992,8 +1009,13 @@ class _GalleryPageState extends State<GalleryPage>
       },
       child: Stack(
         children: [
-          _buildList(
-              context, listView, entries, upcoming, entriesProvider, height),
+          // Windows: right-clicking an empty spot clears the selection
+          GestureDetector(
+            behavior: HitTestBehavior.translucent,
+            onSecondaryTap: _selecting ? () => setState(_selected.clear) : null,
+            child: _buildList(
+                context, listView, entries, upcoming, entriesProvider, height),
+          ),
           AnimatedBuilder(
             animation: Listenable.merge([_scrollController, _headerHidden]),
             builder: (context, _) => Stack(children: [
@@ -1450,8 +1472,10 @@ class _GalleryPageState extends State<GalleryPage>
   Widget _entryTap(Entry entry, int index, Widget child) {
     return GestureDetector(
       onLongPress: () => _toggleSelected(entry),
+      // Windows: right-click selects, Ctrl+click adds to the selection
+      onSecondaryTap: () => _toggleSelected(entry),
       onTap: () async {
-        if (_selecting) {
+        if (_selecting || HardwareKeyboard.instance.isControlPressed) {
           _toggleSelected(entry);
           return;
         }

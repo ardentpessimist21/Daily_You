@@ -2,6 +2,7 @@
 // SPDX-License-Identifier: GPL-3.0-only
 // Additional terms under GPLv3 section 7 apply; see ADDITIONAL_TERMS.md.
 
+import 'package:daily_you/fork/windows_input.dart';
 import 'package:daily_you/config_provider.dart';
 import 'package:daily_you/fork/moods.dart';
 import 'package:daily_you/fork/quick_filters.dart';
@@ -241,7 +242,8 @@ class GalleryFilterRow extends StatelessWidget {
             children: icons,
           );
         }
-        return SingleChildScrollView(
+        return WinSideways(
+            child: SingleChildScrollView(
           scrollDirection: Axis.horizontal,
           child: Row(children: [
             for (var i = 0; i < icons.length; i++) ...[
@@ -249,7 +251,7 @@ class GalleryFilterRow extends StatelessWidget {
               icons[i],
             ],
           ]),
-        );
+        ));
       });
     } else {
       body = ShaderMask(
@@ -258,7 +260,8 @@ class GalleryFilterRow extends StatelessWidget {
           stops: [0, 0.9, 1],
         ).createShader(rect),
         blendMode: BlendMode.dstIn,
-        child: SingleChildScrollView(
+        child: WinSideways(
+            child: SingleChildScrollView(
           scrollDirection: Axis.horizontal,
           padding: const EdgeInsets.only(right: 24),
           child: Row(children: [
@@ -269,7 +272,7 @@ class GalleryFilterRow extends StatelessWidget {
                   pill: ordered[i]),
             ],
           ]),
-        ),
+        )),
       );
     }
 

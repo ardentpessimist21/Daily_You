@@ -2,6 +2,8 @@
 // SPDX-License-Identifier: GPL-3.0-only
 // Additional terms under GPLv3 section 7 apply; see ADDITIONAL_TERMS.md.
 
+import 'package:flutter/services.dart';
+import 'package:daily_you/fork/windows_input.dart';
 import 'package:daily_you/fork/moods.dart';
 import 'package:daily_you/fork/selection_actions.dart';
 import 'package:daily_you/widgets/action_pill.dart';
@@ -77,7 +79,22 @@ class _EntryTimelinePageState extends State<EntryTimelinePage> {
   PageController? _pageController;
 
   @override
+  void initState() {
+    super.initState();
+    WinHooks.selectionClearers.add(_clearForEsc);
+  }
+
+  /// Esc on Windows: clears this page's selection while it's showing
+  bool _clearForEsc() {
+    if (!mounted || !(_selecting)) return false;
+    if (!(ModalRoute.of(context)?.isCurrent ?? true)) return false;
+    setState(_selected.clear);
+    return true;
+  }
+
+  @override
   void dispose() {
+    WinHooks.selectionClearers.remove(_clearForEsc);
     _pageController?.dispose();
     super.dispose();
   }
@@ -291,15 +308,18 @@ class _EntryTimelinePageState extends State<EntryTimelinePage> {
                 children: [
                   _DatePill(text: header),
                   Expanded(
-                    child: PageView.builder(
-                      controller: _pageController,
-                      itemCount: days.length,
-                      onPageChanged: (index) => _onDayChanged(days[index]),
-                      itemBuilder: (context, index) => days[index] == day
-                          ? _entryList(entries, showFullEntries,
-                              entryAttachmentsProvider)
-                          : _entryList(sorted(_entriesOn(days[index])),
-                              showFullEntries, entryAttachmentsProvider),
+                    child: WinPageKeys(
+                      controller: _pageController!,
+                      child: PageView.builder(
+                        controller: _pageController,
+                        itemCount: days.length,
+                        onPageChanged: (index) => _onDayChanged(days[index]),
+                        itemBuilder: (context, index) => days[index] == day
+                            ? _entryList(entries, showFullEntries,
+                                entryAttachmentsProvider)
+                            : _entryList(sorted(_entriesOn(days[index])),
+                                showFullEntries, entryAttachmentsProvider),
+                      ),
                     ),
                   ),
                 ],
@@ -310,6 +330,16 @@ class _EntryTimelinePageState extends State<EntryTimelinePage> {
   }
 
   Widget _entryList(List<Entry> entries, bool showFullEntries,
+      EntryAttachmentsProvider entryAttachmentsProvider) {
+    // Windows: right-clicking an empty spot clears the selection
+    return GestureDetector(
+      behavior: HitTestBehavior.translucent,
+      onSecondaryTap: _selecting ? () => setState(_selected.clear) : null,
+      child: _entryListView(entries, showFullEntries, entryAttachmentsProvider),
+    );
+  }
+
+  Widget _entryListView(List<Entry> entries, bool showFullEntries,
       EntryAttachmentsProvider entryAttachmentsProvider) {
     return ListView.builder(
       padding: EdgeInsets.only(
@@ -335,7 +365,10 @@ class _EntryTimelinePageState extends State<EntryTimelinePage> {
         }
 
         final isSelected = _selected.contains(entry.id);
-        void onTap() => _selecting ? _toggleSelected(entry) : openEntry();
+        // Windows: Ctrl+click adds to the selection, right-click selects
+        void onTap() => _selecting || HardwareKeyboard.instance.isControlPressed
+            ? _toggleSelected(entry)
+            : openEntry();
         void onLongPress() => _toggleSelected(entry);
 
         if (showFullEntries) {
@@ -412,6 +445,7 @@ class _EntryTimelinePageState extends State<EntryTimelinePage> {
                   child: GestureDetector(
                     onTap: onTap,
                     onLongPress: onLongPress,
+                    onSecondaryTap: onLongPress,
                     child: SelectionOutline(
                       selected: isSelected,
                       child: LargeEntryCardWidget(
@@ -524,7 +558,10 @@ class _FullEntryTimelineRow extends StatelessWidget {
           padding: const EdgeInsets.only(
               left: TimelineRailDot.railWidth, right: 8, bottom: 8),
           child: GestureDetector(
-              onTap: onTap, onLongPress: onLongPress, child: child),
+              onTap: onTap,
+              onLongPress: onLongPress,
+              onSecondaryTap: onLongPress,
+              child: child),
         ),
       ],
     );

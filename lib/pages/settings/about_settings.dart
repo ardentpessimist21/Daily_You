@@ -2,6 +2,7 @@
 // SPDX-License-Identifier: GPL-3.0-only
 // Additional terms under GPLv3 section 7 apply; see ADDITIONAL_TERMS.md.
 
+import 'package:daily_you/fork/windows_shell.dart';
 import 'package:daily_you/config_provider.dart';
 import 'package:daily_you/device_info_service.dart';
 import 'package:daily_you/fork/about_popups.dart';
@@ -48,11 +49,17 @@ class _AboutSettingsState extends State<AboutSettings> {
               child: SettingsIconAction(
                   title: AppLocalizations.of(context)!.settingsVersion,
                   leading: Icons.info_outline_rounded,
-                  hint: DeviceInfoService().appInfo?.version ?? "0.0.0",
-                  // What's new pop-up; the fork has no GitHub Releases
-                  // (3.7.0.83)
-                  icon: Icon(Icons.chevron_right_rounded),
-                  onPressed: () => AboutPopups.showWhatsNew(context)),
+                  // The Windows build says which APK it matches; What's new
+                  // is phone only (Windows 3)
+                  hint: WinShell.versionLabel.isNotEmpty
+                      ? WinShell.versionLabel
+                      : DeviceInfoService().appInfo?.version ?? "0.0.0",
+                  icon: WinShell.isWindows
+                      ? const Icon(null)
+                      : Icon(Icons.chevron_right_rounded),
+                  onPressed: () {
+                    if (!WinShell.isWindows) AboutPopups.showWhatsNew(context);
+                  }),
               onTap: () async {
                 versionTapCount += 1;
                 if (versionTapCount > 5) {
@@ -88,6 +95,7 @@ class _AboutSettingsState extends State<AboutSettings> {
                       Uri.https("github.com", "/ardentpessimist21/Daily_You"),
                       mode: LaunchMode.externalApplication);
                 }),
+            if (!WinShell.isWindows)
             SettingsIconAction(
                 title: "Tips and Tricks",
                 leading: Icons.lightbulb_outline_rounded,

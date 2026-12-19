@@ -2,6 +2,7 @@
 // SPDX-License-Identifier: GPL-3.0-only
 // Additional terms under GPLv3 section 7 apply; see ADDITIONAL_TERMS.md.
 
+import 'package:daily_you/fork/windows_shell.dart';
 import 'dart:io';
 import 'dart:math' as math;
 
@@ -59,7 +60,9 @@ class ProfileHeader extends StatefulWidget {
   static const double barHeight = kToolbarHeight;
 
   /// On, and on the phone-sized layout (the Windows app uses it too).
+  // Not in the Windows app (Windows 3)
   static bool shown(BuildContext context) =>
+      !WinShell.isWindows &&
       Provider.of<ConfigProvider>(context).get(Settings.profileHeaderEnabled) &&
       MediaQuery.sizeOf(context).width < 600;
 

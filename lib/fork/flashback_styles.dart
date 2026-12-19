@@ -2,6 +2,8 @@
 // SPDX-License-Identifier: GPL-3.0-only
 // Additional terms under GPLv3 section 7 apply; see ADDITIONAL_TERMS.md.
 
+import 'package:daily_you/fork/windows_shell.dart';
+import 'package:daily_you/fork/windows_input.dart';
 import 'package:daily_you/fork/locations.dart';
 import 'package:daily_you/config_provider.dart';
 import 'package:daily_you/flashback_manager.dart';
@@ -135,7 +137,8 @@ class FlashbackChipsRow extends StatelessWidget {
     final colorScheme = Theme.of(context).colorScheme;
     return SizedBox(
       height: 44,
-      child: ListView.separated(
+      child: WinSideways(
+          child: ListView.separated(
         scrollDirection: Axis.horizontal,
         padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 4),
         itemCount: flashbacks.length,
@@ -159,7 +162,7 @@ class FlashbackChipsRow extends StatelessWidget {
             onPressed: () => openFlashback(context, flashback),
           );
         },
-      ),
+      )),
     );
   }
 }
@@ -225,6 +228,15 @@ class FlashbackIconButton extends StatelessWidget {
     final seenToday = config.get(Settings.flashbackIconSeenDay) == _todayKey();
     final l10n = AppLocalizations.of(context)!;
     return Builder(builder: (buttonContext) {
+      // Plain sparkle, no dot, in the Windows app (Windows 3)
+      if (WinShell.isWindows) {
+        return IconButton(
+          tooltip: l10n.flashbacksTitle,
+          color: color,
+          icon: Icon(Icons.auto_awesome_rounded, shadows: shadows),
+          onPressed: () => _showList(buttonContext, flashbacks),
+        );
+      }
       if (unseenDot) {
         return IconButton(
           tooltip: l10n.flashbacksTitle,
