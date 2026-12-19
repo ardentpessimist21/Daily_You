@@ -27,6 +27,22 @@ class MainActivity: FlutterFragmentActivity() {
     // normally only gets when the phone runs low. Photos no longer shown
     // keep their graphics memory until that runs, and a phone with plenty
     // of RAM never asks (a fast photo scroll then Home left 800 MB).
+    // 3.7.0.86: Sync › Open Syncthing opens the Syncthing app itself
+    MethodChannel(flutterEngine.dartExecutor.binaryMessenger, "daily_you/syncthing")
+      .setMethodCallHandler { call, result ->
+        if (call.method == "openApp") {
+          val launch = SYNCTHING_PACKAGES.firstNotNullOfOrNull {
+            packageManager.getLaunchIntentForPackage(it)
+          }
+          if (launch != null) {
+            launch.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+            startActivity(launch)
+          }
+          result.success(launch != null)
+        } else {
+          result.notImplemented()
+        }
+      }
     MethodChannel(flutterEngine.dartExecutor.binaryMessenger, "daily_you/memory")
       .setMethodCallHandler { call, result ->
         if (call.method == "trim") {
@@ -103,5 +119,14 @@ class MainActivity: FlutterFragmentActivity() {
 
   override fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?) {
     super.onActivityResult(requestCode, resultCode, data)
+  }
+
+  companion object {
+    /** Syncthing-Fork first, then the original Syncthing app */
+    val SYNCTHING_PACKAGES = listOf(
+      "com.github.catfriend1.syncthingandroid",
+      "com.github.catfriend1.syncthingfork",
+      "com.nutomic.syncthingandroid",
+    )
   }
 }

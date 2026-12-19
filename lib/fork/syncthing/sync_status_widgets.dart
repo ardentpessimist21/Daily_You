@@ -7,6 +7,7 @@
 // the editing-lock dialog and the merge message.
 
 import 'dart:async';
+import 'dart:io';
 
 import 'package:daily_you/database/app_database.dart';
 import 'package:daily_you/fork/sync_copies_page.dart';
@@ -14,6 +15,7 @@ import 'package:daily_you/fork/syncthing/auto_merge.dart';
 import 'package:daily_you/fork/syncthing/syncthing_client.dart';
 import 'package:daily_you/fork/syncthing/syncthing_sync.dart';
 import 'package:daily_you/widgets/app_dialog.dart';
+import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:url_launcher/url_launcher.dart';
 
@@ -86,8 +88,62 @@ Future<void> showSyncSheet(BuildContext context) {
   );
 }
 
-class _SyncSheet extends StatelessWidget {
+String get _thisName => _sync.thisDeviceKind == 'phone' ? 'phone' : 'PC';
+IconData get _thisIcon => _sync.thisDeviceKind == 'phone'
+    ? Icons.smartphone_rounded
+    : Icons.computer_rounded;
+IconData get _otherIcon => _sync.thisDeviceKind == 'phone'
+    ? Icons.computer_rounded
+    : Icons.smartphone_rounded;
+
+class _SyncSheet extends StatefulWidget {
   const _SyncSheet();
+
+  @override
+  State<_SyncSheet> createState() => _SyncSheetState();
+}
+
+enum _Sending { idle, sending, done, failed }
+
+class _SyncSheetState extends State<_SyncSheet> {
+  _Sending _sending = _Sending.idle;
+  Timer? _watch;
+
+  @override
+  void dispose() {
+    _watch?.cancel();
+    super.dispose();
+  }
+
+  /// Sync now: spins until the other device has everything (30 s at most)
+  Future<void> _syncNow() async {
+    setState(() => _sending = _Sending.sending);
+    final sent = await _sync.rescan();
+    if (!mounted) return;
+    if (!sent) {
+      setState(() => _sending = _Sending.failed);
+      _settle();
+      return;
+    }
+    final started = DateTime.now();
+    _watch?.cancel();
+    _watch = Timer.periodic(const Duration(seconds: 1), (t) async {
+      await _sync.refresh();
+      if (!mounted) return t.cancel();
+      final s = _sync.status.value;
+      final done = s.health == SyncHealth.upToDate;
+      final late = DateTime.now().difference(started).inSeconds >= 30;
+      if (done || late || s.health == SyncHealth.offline) {
+        t.cancel();
+        setState(() => _sending = done ? _Sending.done : _Sending.failed);
+        _settle();
+      }
+    });
+  }
+
+  void _settle() => Future.delayed(const Duration(seconds: 2), () {
+        if (mounted) setState(() => _sending = _Sending.idle);
+      });
 
   @override
   Widget build(BuildContext context) {
@@ -111,8 +167,8 @@ class _SyncSheet extends StatelessWidget {
                 child: Text('Sync', style: theme.textTheme.headlineSmall),
               ),
               _SheetRow(
-                icon: Icons.smartphone_rounded,
-                title: 'Syncthing on this ${_sync.thisDeviceKind == 'phone' ? 'phone' : 'PC'}',
+                icon: _thisIcon,
+                title: 'Syncthing on this $_thisName',
                 subtitle: running ? 'Running' : 'Not running',
                 trailing: running
                     ? ok
@@ -121,7 +177,7 @@ class _SyncSheet extends StatelessWidget {
               ),
               if (running)
                 _SheetRow(
-                  icon: Icons.computer_rounded,
+                  icon: _otherIcon,
                   title: other,
                   subtitle: s.otherConnected
                       ? 'Connected · seen ${agoText(s.checked)}'
@@ -141,6 +197,7 @@ class _SyncSheet extends StatelessWidget {
               if (s.otherConnected && s.otherCompletion != null)
                 _SheetRow(
                   icon: Icons.sync_rounded,
+                  spinning: _sending == _Sending.sending,
                   title: '$other has your changes',
                   subtitle: '${s.otherCompletion!.round()}%'
                       '${s.lastSent != null ? ' · last sent ${agoText(s.lastSent)}' : ''}',
@@ -151,7 +208,7 @@ class _SyncSheet extends StatelessWidget {
                   title: 'Writing now',
                   subtitle: writer != null && writer.fresh
                       ? other
-                      : 'Only this ${_sync.thisDeviceKind}',
+                      : 'Only this $_thisName',
                 ),
               if (s.health == SyncHealth.problem && s.message != null)
                 Padding(
@@ -164,21 +221,28 @@ class _SyncSheet extends StatelessWidget {
                 child: Row(
                   children: [
                     Expanded(
-                      child: FilledButton(
-                        onPressed: running
-                            ? () async {
-                                final sent = await _sync.rescan();
-                                if (!context.mounted) return;
-                                ScaffoldMessenger.maybeOf(context)
-                                    ?.showSnackBar(SnackBar(
-                                  behavior: SnackBarBehavior.floating,
-                                  content: Text(sent
-                                      ? 'Syncthing is syncing now'
-                                      : 'Syncthing didn’t answer'),
-                                ));
-                              }
+                      child: FilledButton.icon(
+                        onPressed: running && _sending == _Sending.idle
+                            ? _syncNow
                             : null,
-                        child: const Text('Sync now'),
+                        icon: switch (_sending) {
+                          _Sending.sending => const SizedBox(
+                              width: 18,
+                              height: 18,
+                              child: CircularProgressIndicator(strokeWidth: 2)),
+                          _Sending.done => const Icon(Icons.check_rounded),
+                          _Sending.failed =>
+                            const Icon(Icons.error_outline_rounded),
+                          _Sending.idle => const Icon(Icons.sync_rounded),
+                        },
+                        label: Text(switch (_sending) {
+                          _Sending.sending => 'Syncing…',
+                          _Sending.done => 'Synced',
+                          _Sending.failed => s.health == SyncHealth.offline
+                              ? '$other offline'
+                              : 'Not finished',
+                          _Sending.idle => 'Sync now',
+                        }),
                       ),
                     ),
                     const SizedBox(width: 12),
@@ -214,8 +278,10 @@ class _SheetRow extends StatelessWidget {
       {required this.icon,
       required this.title,
       required this.subtitle,
-      this.trailing});
+      this.trailing,
+      this.spinning = false});
 
+  final bool spinning;
   final IconData icon;
   final String title;
   final String subtitle;
@@ -224,15 +290,25 @@ class _SheetRow extends StatelessWidget {
   @override
   Widget build(BuildContext context) => ListTile(
         contentPadding: const EdgeInsets.symmetric(horizontal: 24),
-        leading: Icon(icon),
+        leading: spinning ? _Spinning(child: Icon(icon)) : Icon(icon),
         title: Text(title),
         subtitle: Text(subtitle),
         trailing: trailing,
       );
 }
 
-/// Syncthing's own web page, which works the same on phone and PC.
+const _syncthingChannel = MethodChannel('daily_you/syncthing');
+
+/// The Syncthing app on the phone; its web page on the PC (or when no
+/// Syncthing app is found).
 Future<void> openSyncthing() async {
+  if (Platform.isAndroid) {
+    try {
+      if (await _syncthingChannel.invokeMethod<bool>('openApp') == true) {
+        return;
+      }
+    } catch (_) {}
+  }
   var address = _sync.address.trim();
   if (address.isEmpty) address = '127.0.0.1:8384';
   final uri = Uri.parse(address.startsWith('http')
@@ -536,4 +612,30 @@ Future<bool> showLockDialog(BuildContext context) async {
 Future<bool> ensureCanWrite(BuildContext context) async {
   if (_sync.readOnly.value == null) return true;
   return showLockDialog(context);
+}
+
+/// Turns its icon while Sync now runs.
+class _Spinning extends StatefulWidget {
+  const _Spinning({required this.child});
+  final Widget child;
+
+  @override
+  State<_Spinning> createState() => _SpinningState();
+}
+
+class _SpinningState extends State<_Spinning>
+    with SingleTickerProviderStateMixin {
+  late final AnimationController _turn = AnimationController(
+      vsync: this, duration: const Duration(milliseconds: 1100))
+    ..repeat();
+
+  @override
+  void dispose() {
+    _turn.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) =>
+      RotationTransition(turns: ReverseAnimation(_turn), child: widget.child);
 }
