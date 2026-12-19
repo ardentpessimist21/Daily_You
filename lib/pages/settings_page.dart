@@ -26,6 +26,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:daily_you/l10n/generated/app_localizations.dart';
 import 'package:provider/provider.dart';
 import 'package:url_launcher/url_launcher.dart';
+import 'package:daily_you/fork/syncthing/syncthing_settings_page.dart';
 
 class SettingsPage extends StatefulWidget {
   const SettingsPage({super.key});
@@ -174,6 +175,11 @@ class _SettingsPageState extends State<SettingsPage> {
                 title: l10n.settingsStorageTitle,
                 icon: Icons.storage_outlined,
                 page: StorageSettings()),
+            // Syncthing (3.7.0.86)
+            SettingsCategory(
+                title: 'Sync',
+                icon: Icons.cloud_outlined,
+                page: const SyncthingSettingsPage()),
             SettingsCategory(
                 title: l10n.settingsSecurityTitle,
                 icon: Icons.lock_outline_rounded,

@@ -4,6 +4,7 @@
 
 import 'package:daily_you/fork/sync_copies_page.dart';
 import 'package:daily_you/fork/sync_watch.dart';
+import 'package:daily_you/fork/syncthing/sync_status_widgets.dart';
 import 'dart:io';
 
 import 'package:daily_you/widgets/vertical_calendar.dart';
@@ -390,6 +391,7 @@ class _MobileScaffoldState extends State<MobileScaffold> {
     return NotificationListener<ScrollNotification>(
       onNotification: _handleMobileScrollNotification,
       child: SyncConflictNotice(
+        child: SyncthingGate(
         child: Scaffold(
           backgroundColor: theme.scaffoldBackgroundColor,
           // Home draws its own top: the profile header (3.7.0.80)
@@ -401,6 +403,7 @@ class _MobileScaffoldState extends State<MobileScaffold> {
                   elevation: _isScrolled[currentIndex] ? 1 : 0,
                   scrolledUnderElevation: 1,
                   actions: [
+                    if (currentIndex == 0) const SyncStatusButton(),
                     if (currentIndex == 0) const FlashbackIconButton(),
                     if (_shouldShowNotificationButton(configProvider))
                       IconButton(
@@ -471,6 +474,7 @@ class _MobileScaffoldState extends State<MobileScaffold> {
               ),
             ],
           ),
+        ),
         ),
       ),
     );

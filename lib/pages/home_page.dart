@@ -2,6 +2,7 @@
 // SPDX-License-Identifier: GPL-3.0-only
 // Additional terms under GPLv3 section 7 apply; see ADDITIONAL_TERMS.md.
 
+import 'package:daily_you/fork/syncthing/sync_status_widgets.dart';
 import 'package:daily_you/fork/sync_watch.dart';
 import 'dart:async';
 import 'dart:math' as math;
@@ -347,6 +348,7 @@ class _HomePageState extends State<HomePage>
         if (!header) {
           return Column(
             children: [
+              const SyncBanners(),
               if (strip != null) strip,
               Expanded(
                 child: VerticalCalendar(
@@ -360,6 +362,7 @@ class _HomePageState extends State<HomePage>
         return Column(
           children: [
             ProfileHeader(expandedHeight: expanded, compact: compact),
+            const SyncBanners(),
             // Cards or chips sit under the header and fold away with it
             if (strip != null)
               ValueListenableBuilder<double>(

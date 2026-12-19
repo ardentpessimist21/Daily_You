@@ -9,7 +9,16 @@ import 'package:material_ui/material_ui.dart';
 /// About's plain-text pop-ups (3.7.0.83): What's new from the Version row,
 /// and Tips and Tricks. Keep both up to date with every build.
 class AboutPopups {
-  static const String whatsNew = '''3.7.0.85 · Dec 2026
+  static const String whatsNew = '''3.7.0.86 · Dec 2026
+• Settings › Sync: connect Daily You to Syncthing on this device with its API key
+• ☁ on Home shows sync status; tap it for details, Sync now and Open Syncthing
+• Waits for your PC's newer changes before you write
+• Tells Syncthing to sync right after you save
+• Editing lock: warns when the other device is writing, with Read only or Take over
+• Sync copies merge by themselves; only an entry edited on both devices is left to review
+• A warning when the other device isn't connected
+
+3.7.0.85 · Dec 19
 • Prompts follow the time of day: plans and dreams in the morning, skipped tasks before midnight
 • About 60 prompts, plus Monday, Friday and Sunday ones and a monthly review
 • Special prompts on your birthday, New Year and the first entry of a month
@@ -146,6 +155,11 @@ Gallery
 • With Range on, long-press a month to pick days
 • Tap ‹ to fold the filter row to icons
 • Keywords: press Enter to add each word
+
+Sync
+• Tap ☁ on Home for sync status; its dot is green when everything's in
+• Read only? Tap Take over on the banner to write on this device
+• Hide the offline warning from the Sync sheet until the other device connects
 
 Sharing
 • Sharing an entry with photos also copies its text — paste it if the app drops it

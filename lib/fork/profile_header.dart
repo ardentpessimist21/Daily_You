@@ -5,6 +5,7 @@
 import 'dart:io';
 import 'dart:math' as math;
 
+import 'package:daily_you/fork/syncthing/sync_status_widgets.dart';
 import 'package:daily_you/config_provider.dart';
 import 'package:daily_you/fork/flashback_styles.dart';
 import 'package:daily_you/fork/home_greeting.dart';
@@ -410,6 +411,7 @@ class _OpenContent extends StatelessWidget {
             child: Row(
               mainAxisSize: MainAxisSize.min,
               children: [
+                SyncStatusButton(color: rightColor, shadows: iconShadows),
                 if (bell != null) bell,
                 IconButton(
                   color: rightColor,
@@ -887,6 +889,7 @@ class _FoldedBar extends StatelessWidget {
                 : Text(l10n.pageHomeTitle),
           ),
         ),
+        const SyncStatusButton(),
         const FlashbackIconButton(anyStyle: true, unseenDot: true),
         if (bell != null) bell,
         IconButton(

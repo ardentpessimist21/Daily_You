@@ -2,6 +2,8 @@
 // SPDX-License-Identifier: GPL-3.0-only
 // Additional terms under GPLv3 section 7 apply; see ADDITIONAL_TERMS.md.
 
+import 'package:daily_you/fork/syncthing/sync_status_widgets.dart';
+import 'package:daily_you/fork/syncthing/syncthing_sync.dart';
 import 'package:daily_you/fork/sync_watch.dart';
 import 'dart:async';
 import 'dart:io';
@@ -277,6 +279,15 @@ class _AddEditEntryPageState extends State<AddEditEntryPage>
     super.initState();
     WidgetsBinding.instance.addObserver(this);
     SyncOnResume.editorOpened();
+    // Editing lock (3.7.0.86): read only while the other device writes
+    if (SyncthingSync.instance.readOnly.value != null) {
+      WidgetsBinding.instance.addPostFrameCallback((_) async {
+        if (!mounted) return;
+        if (!await ensureCanWrite(context) && mounted) {
+          Navigator.of(context).maybePop();
+        }
+      });
+    }
     _currentAttachments = List.empty(growable: true);
     for (var attachment in widget.attachments) {
       _currentAttachments.add(attachment.copy());

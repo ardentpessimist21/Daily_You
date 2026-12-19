@@ -5,6 +5,7 @@
 import 'package:daily_you/config_provider.dart';
 import 'dart:convert';
 import 'dart:io';
+import 'dart:typed_data';
 
 import 'package:daily_you/database/attachment_storage.dart';
 import 'package:daily_you/l10n/generated/app_localizations.dart';
@@ -32,6 +33,7 @@ import 'package:path/path.dart';
 import 'package:path_provider/path_provider.dart';
 import 'package:daily_you/fork/sync_copies.dart'
     show copyName, thisDevice, otherDevice;
+import 'package:daily_you/fork/syncthing/syncthing_sync.dart';
 import 'package:sqflite/sqflite.dart';
 
 class DatabaseNewerThanAppException implements Exception {
@@ -70,6 +72,21 @@ class AppDatabase {
   // so the quick entry engine shares it). A different time means another
   // device changed it.
   static const _seenName = '$databaseFileName.external_seen';
+
+  /// The journal as the sync folder last had it (3.7.0.86), so a sync copy
+  /// can be merged by what each side changed since
+  static const baseName = '$databaseFileName.base';
+
+  String? get basePath =>
+      _internalPath == null ? null : join(dirname(_internalPath!), baseName);
+
+  Future<void> _saveBase(Uint8List bytes) async {
+    try {
+      await internalStore.write(baseName, bytes);
+    } catch (error, stackTrace) {
+      _logger.warning('Could not keep the merge base', error, stackTrace);
+    }
+  }
 
   /// True while a newer journal from the sync folder is being loaded.
   final ValueNotifier<bool> pullingExternal = ValueNotifier(false);
@@ -453,7 +470,11 @@ class AppDatabase {
         if (bytes == null) return false;
 
         final written = await externalLocation.write(databaseFileName, bytes);
-        if (written) await _markSeen(externalLocation);
+        if (written) {
+          await _markSeen(externalLocation);
+          await _saveBase(bytes);
+          SyncthingSync.instance.afterWrite();
+        }
         return written;
       } finally {
         await internalStore.delete(exportName);
@@ -472,7 +493,10 @@ class AppDatabase {
 
       final written = await externalSyncHealth.record("external database write",
           () => externalLocation.write(databaseFileName, bytes));
-      if (written) await _markSeen(externalLocation);
+      if (written) {
+        await _markSeen(externalLocation);
+        await _saveBase(bytes);
+      }
       return written;
     }
 
@@ -495,6 +519,7 @@ class AppDatabase {
           if (replaced) {
             databaseReplacedThisSession = true;
             await _markSeen(externalLocation);
+            await _saveBase(externalBytes);
           }
           return replaced;
         }

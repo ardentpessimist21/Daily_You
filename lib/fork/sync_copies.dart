@@ -8,6 +8,7 @@
 // the sync folder. Review one to bring back logs that are only in the copy
 // and settle logs that differ. Nothing is ever deleted unless you say so.
 
+import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
 
@@ -18,6 +19,8 @@ import 'package:daily_you/database/entry_dao.dart';
 import 'package:daily_you/database/entry_store.dart';
 import 'package:daily_you/database/entry_tag_dao.dart';
 import 'package:daily_you/database/tag_dao.dart';
+import 'package:daily_you/fork/syncthing/auto_merge.dart';
+import 'package:daily_you/fork/syncthing/syncthing_sync.dart';
 import 'package:daily_you/models/attachment.dart';
 import 'package:daily_you/models/entry.dart';
 import 'package:daily_you/models/tag.dart';
@@ -197,12 +200,18 @@ class SyncCopies {
     }
     try {
       if (!await store.isAvailable()) return;
+      final names = await store.list();
       final copies = [
-        for (final name in await store.list())
+        for (final name in names)
           if (SyncCopy.parse(name) case final copy?) copy
       ]..sort(
           (a, b) => (b.time ?? DateTime(0)).compareTo(a.time ?? DateTime(0)));
       _publish(copies);
+      // Editing-lock files Syncthing kept twice (3.7.0.86)
+      for (final name in names.where(SyncthingSync.isLockClash)) {
+        await store.delete(name);
+      }
+      unawaited(AutoMerge.run());
     } catch (error, stackTrace) {
       _logger.warning('Could not look for sync copies', error, stackTrace);
     }
@@ -230,7 +239,7 @@ class SyncCopies {
     }
   }
 
-  @visibleForTesting
+  /// Also reads the merge base (3.7.0.86).
   static Future<List<CopyEntry>> readCopyDatabase(Database db) async {
     final entries = [
       for (final row in await db.query(entriesTable)) Entry.fromJson(row)

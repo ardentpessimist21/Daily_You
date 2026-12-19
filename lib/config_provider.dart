@@ -232,6 +232,22 @@ class Settings {
   static const statsMyTags = Setting<String>("statsMyTags", "");
   // Sync copies (3.7.0.76): names of copies already reviewed (JSON list)
   static const syncCopiesReviewed = Setting<String>("syncCopiesReviewed", "");
+  // Syncthing (3.7.0.86): this device's Syncthing, kept out of backups
+  // since each device has its own address, key and folder
+  static const syncthingAddress =
+      Setting<String>("syncthingAddress", "127.0.0.1:8384", secure: true);
+  static const syncthingApiKey =
+      Setting<String>("syncthingApiKey", "", secure: true, secretStore: true);
+  static const syncthingFolderId =
+      Setting<String>("syncthingFolderId", "", secure: true);
+  static const syncWaitOnOpen =
+      Setting<bool>("syncWaitOnOpen", true, secure: true);
+  static const syncSendAfterSave =
+      Setting<bool>("syncSendAfterSave", true, secure: true);
+  static const syncEditingLock =
+      Setting<bool>("syncEditingLock", true, secure: true);
+  static const syncAutoMerge =
+      Setting<bool>("syncAutoMerge", true, secure: true);
   static const tagPickerSortMode =
       Setting<String>("tagPickerSortMode", "manual");
   static const requirePassword =
@@ -390,6 +406,13 @@ class Settings {
     statsTagTiles,
     statsMyTags,
     syncCopiesReviewed,
+    syncthingAddress,
+    syncthingApiKey,
+    syncthingFolderId,
+    syncWaitOnOpen,
+    syncSendAfterSave,
+    syncEditingLock,
+    syncAutoMerge,
     tagPickerSortMode,
     requirePassword,
     biometricUnlock,
