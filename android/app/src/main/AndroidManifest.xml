@@ -18,6 +18,12 @@
     <!-- 3.7.0.86: only to reach Syncthing on this phone (127.0.0.1); the
          network security config allows nothing else in plain text -->
     <uses-permission android:name="android.permission.INTERNET"/>
+    <!-- 3.7.0.86: Open Syncthing finds the Syncthing app -->
+    <queries>
+        <package android:name="com.github.catfriend1.syncthingandroid"/>
+        <package android:name="com.github.catfriend1.syncthingfork"/>
+        <package android:name="com.nutomic.syncthingandroid"/>
+    </queries>
    <application
         android:label="@string/app_name"
         android:name="${applicationName}"
