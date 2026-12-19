@@ -220,6 +220,9 @@ class SyncthingSync with WidgetsBindingObserver {
         _resumed = false;
         _poll?.cancel();
         _heartbeat?.cancel();
+        // Let go straight away, so the other device can write without
+        // waiting for the lock to run out (feedback on 86)
+        unawaited(_releaseLock());
       case AppLifecycleState.detached:
         unawaited(_releaseLock());
       case AppLifecycleState.inactive:
@@ -242,6 +245,32 @@ class SyncthingSync with WidgetsBindingObserver {
   // --------------------------------------------------------------- Status
 
   Future<void> refresh() async {
+    await _refreshSyncthing();
+    await _checkWriter();
+  }
+
+  /// Notices the other device letting go (or taking the lock) between
+  /// heartbeats, every time the status is checked.
+  Future<void> _checkWriter() async {
+    if (!editingLock || !_syncFolderOn) return;
+    final lock = await _readLock();
+    if (_otherHolds(lock)) {
+      final shown = status.value.writer;
+      if (shown == null ||
+          shown.session != lock!.session ||
+          shown.time != lock.time) {
+        _setWriter(lock);
+      }
+      return;
+    }
+    if (status.value.writer != null) _setWriter(null);
+    if (readOnly.value != null) {
+      readOnly.value = null;
+      if (_resumed) await _writeLock();
+    }
+  }
+
+  Future<void> _refreshSyncthing() async {
     final c = client;
     if (c == null) {
       status.value = const SyncthingSnapshot();
@@ -449,6 +478,7 @@ class SyncthingSync with WidgetsBindingObserver {
     if (lock != null && _isMine(lock)) {
       try {
         await store.delete(LockInfo.fileName);
+        if (sendAfterSave) unawaited(rescan());
       } catch (_) {}
     }
   }
