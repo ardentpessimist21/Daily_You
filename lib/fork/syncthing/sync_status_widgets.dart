@@ -367,14 +367,8 @@ class _SyncthingGateState extends State<SyncthingGate> {
         case SyncPrompt.lockedByOther:
           await showLockDialog(context);
         case SyncPrompt.takenOver:
-          ScaffoldMessenger.maybeOf(context)?.showSnackBar(SnackBar(
-            behavior: SnackBarBehavior.floating,
-            duration: const Duration(seconds: 8),
-            content: Text('${_sync.otherName} took over. This '
-                '${_sync.thisDeviceKind} is read only.'),
-            action: SnackBarAction(
-                label: 'Take over', onPressed: () => _sync.takeOver()),
-          ));
+          // The read-only banner already says so (feedback on 86)
+          break;
       }
     } finally {
       _showing = false;
